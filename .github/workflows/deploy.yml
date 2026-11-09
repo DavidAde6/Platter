@@ -48,6 +48,7 @@ jobs:
 
           docker build \
             --build-arg VITE_API_URL= \
+            --build-arg VITE_PUBLIC_ACCESS_GATE=true \
             --build-arg BUILD_SHA="$IMAGE_TAG" \
             -t "$image_prefix-frontend:$IMAGE_TAG" \
             ./frontend

@@ -50,6 +50,7 @@ export interface MealApiItem {
   status: string;
   created_at: string;
   image_format: string | null;
+  rejection_reason: string | null;
   // Branch nutrition/calorie display on this, never on `status`: a meal can
   // be stored and accepted while still not being eligible for an estimate.
   nutrition_ready: boolean;
@@ -61,7 +62,7 @@ export interface MealFood {
   label: string;
   possible_types: string[];
   possible_preparations: string[];
-  confidence: number;
+  confidence: number | null;
 }
 
 export interface MealDetail extends MealApiItem {
@@ -91,7 +92,9 @@ async function parseError(res: Response): Promise<string> {
 
 export function mealApiItemToLogItem(meal: MealApiItem): MealLogItem {
   const formatLabel = meal.image_format ?? "Image";
-  const name = `${formatLabel} scan #${meal.meal_id}`;
+  const name = meal.food_labels.length
+    ? meal.food_labels.slice(0, 2).join(" & ")
+    : `${formatLabel} scan #${meal.meal_id}`;
 
   return {
     id: String(meal.meal_id),

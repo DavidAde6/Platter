@@ -6,6 +6,8 @@ export type PreviewStep = {
 
 export const previewSteps: PreviewStep[] = [
   { path: '/preview/scan', shortLabel: 'Scan', label: 'See your meal' },
+  { path: '/preview/log', shortLabel: 'Logs', label: 'Look back at your meals' },
+  { path: '/preview/trends', shortLabel: 'Trends', label: 'Notice your patterns' },
   { path: '/preview/preferences', shortLabel: 'Taste', label: 'Set your taste' },
   { path: '/preview/discover', shortLabel: 'Discover', label: 'Follow a craving' },
   { path: '/preview/recommendation', shortLabel: 'Match', label: 'Find what fits' },
@@ -46,4 +48,10 @@ export const visibleFoods = [
 
 export const rememberedMeals = [
   { day: 'Tuesday', meal: 'Crispy tofu rice bowl', note: 'You liked the sesame-lime finish.' },
+] as const
+
+export const loggedMeals = [
+  { day: 'Today', time: '12:40 PM', name: 'Roasted vegetable grain bowl', detail: 'Squash, grains, greens, and tahini', image: 1 },
+  { day: 'Yesterday', time: '7:10 PM', name: 'Miso mushroom noodles', detail: 'Mushrooms, noodles, bok choy, and sesame', image: 2 },
+  { day: 'Tuesday', time: '12:15 PM', name: 'Herby lentil bowl', detail: 'Lentils, cucumber, peppers, and herbs', image: 3 },
 ] as const

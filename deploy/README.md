@@ -14,7 +14,7 @@ empty value makes the browser use relative `/api/...` URLs, so Nginx can proxy
 them at the single public origin.
 
 ```sh
-docker build --build-arg VITE_API_URL= -t ghcr.io/ORG/platter-frontend:SHA frontend
+docker build --build-arg VITE_API_URL= --build-arg VITE_PUBLIC_ACCESS_GATE=true -t ghcr.io/ORG/platter-frontend:SHA frontend
 ```
 
 Set `BACKEND_IMAGE` and `FRONTEND_IMAGE` to the matching immutable commit-SHA

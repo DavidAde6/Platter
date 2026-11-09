@@ -3,6 +3,7 @@ export interface User {
   user_name: string;
   user_email: string;
   daily_caloric_target: number | null;
+  timezone?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -63,6 +64,7 @@ export async function signup(payload: {
   user_email: string;
   password: string;
   daily_caloric_target?: number | null;
+  timezone?: string | null;
 }): Promise<AuthResponse> {
   const res = await fetch(`${getApiBaseUrl()}/api/auth/signup`, {
     method: "POST",

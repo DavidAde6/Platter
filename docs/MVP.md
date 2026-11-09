@@ -12,7 +12,7 @@ That is two loops, not eight surfaces.
 | **This file** | What v1 ships, and what it explicitly does not |
 | [`Vision.md`](Vision.md) | Where it goes after v1 |
 | [`AnalysisPipeline.md`](AnalysisPipeline.md) | Pipeline design (stages, schemas, fusion) |
-| [`PLANS.txt`](../PLANS.txt) | Phased engineering order for the analysis stages |
+| [`LOOK_INTO.md`](LOOK_INTO.md) | Deliberately deferred post-MVP and operational work |
 
 ---
 
@@ -31,6 +31,15 @@ That is two loops, not eight surfaces.
 11. [How we know the MVP worked](#how-we-know-the-mvp-worked)
 
 ---
+
+## M1 completion note
+
+M1 is implemented. The application persists `quality_context` and
+`visible_foods` artifacts, projects the latest foods into `meal_foods`, and
+renders visible labels with uncertainty in Scan and Log. References below that
+describe M1 as future work are historical planning context; M2 is the active
+engineering milestone. Post-MVP accuracy improvements for mixed foods and
+drinks live in [`LOOK_INTO.md`](LOOK_INTO.md).
 
 ## Where we actually are
 

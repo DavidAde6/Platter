@@ -19,6 +19,18 @@ Platter is an AI-powered web app that helps users make smarter food choices. The
 
 ---
 
+## Current M1 status
+
+M1 is complete: accepted meal photos now produce visible-food labels with
+per-item confidence and explicit ambiguity. `Scan.tsx` reads the meal-detail
+endpoint after upload and renders those foods. `nutrition_ready` remains an
+eligibility gate only; M2 will add USDA matching, coarse portions, and
+calorie/macro ranges.
+
+Production deployment is the Cloudflare Tunnel + single-VM Docker Compose
+topology in [`Architecture.md`](Architecture.md). Older Kubernetes references
+in this guide are historical and should not be used for deployment work.
+
 ## What works today
 
 | Area | Status |
@@ -583,7 +595,7 @@ CORS allows `localhost:5173`, `localhost:8080`, and `useplatter.ca`.
 
 ---
 
-## Planned work
+## M2 and deferred work
 
 These are design notes from earlier docs and code comments — **not implemented**.
 

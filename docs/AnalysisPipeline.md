@@ -2,7 +2,8 @@
 
 This document describes how Platter's image-analysis stages fit together: the **quality gate** (implemented today), the planned **visual understanding** layer, and the planned **segmentation** layer. It covers prompt context, LangGraph wiring, model choices, and production patterns.
 
-For what is implemented right now, see [`Guide.md`](Guide.md). For the phased build order and the sync/async decision, see [`PLANS.txt`](../PLANS.txt).
+For implemented behavior, see [`Guide.md`](Guide.md). For deliberately
+deferred work, see [`LOOK_INTO.md`](LOOK_INTO.md).
 
 ---
 
@@ -21,6 +22,15 @@ For what is implemented right now, see [`Guide.md`](Guide.md). For the phased bu
 11. [Implementation checklist](#implementation-checklist)
 
 ---
+
+## Current implementation status
+
+M1 is implemented: quality runs first; accepted photos receive a
+`quality_context` artifact and a `visible_foods` artifact; identified foods
+are projected to `meal_foods`. The next active stage is M2 nutrition: USDA
+matching, coarse portions, and honest calorie/macro ranges. References below
+that label visual understanding as planned are retained as design history and
+do not override this status.
 
 ## Overview
 

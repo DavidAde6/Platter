@@ -14,6 +14,11 @@ COPY . .
 ARG VITE_API_URL
 ENV VITE_API_URL=$VITE_API_URL
 
+# The public deployment remains private while local development uses the
+# restored application router by default.
+ARG VITE_PUBLIC_ACCESS_GATE=false
+ENV VITE_PUBLIC_ACCESS_GATE=$VITE_PUBLIC_ACCESS_GATE
+
 # A tiny immutable deployment marker.  CI checks this through the public
 # domain after each release, so a successful deploy cannot silently target a
 # different VPS than the one serving useplatter.ca.

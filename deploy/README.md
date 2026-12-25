@@ -45,6 +45,13 @@ deployment. Configure these repository secrets:
 - `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, and `DEPLOY_KNOWN_HOSTS` for
   the deployment user's SSH connection.
 
+`DEPLOY_SSH_KEY` must contain the complete private key, including its
+`-----BEGIN ... PRIVATE KEY-----` and `-----END ... PRIVATE KEY-----` lines.
+Use a multiline GitHub secret; the workflow also converts literal `\n`
+sequences to line breaks and checks the key with `ssh-keygen` before deploying.
+The matching public key must be present in the deployment user's
+`~/.ssh/authorized_keys` on the VPS.
+
 Before enabling the workflow, authenticate Docker on the VM to GHCR with an
 account or token that has `read:packages` access to the private images. This
 keeps registry credentials host-local rather than sending them through the

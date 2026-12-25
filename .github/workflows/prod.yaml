@@ -63,8 +63,18 @@ jobs:
         run: |
           install -d -m 700 ~/.ssh
 
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          # GitHub secrets can be pasted with literal `\n` escapes by some
+          # password managers. Convert those escapes and CRLF to OpenSSH's
+          # expected multiline format before asking ssh to load the key.
+          printf '%s' "$DEPLOY_SSH_KEY" |
+            python3 -c 'import sys; value=sys.stdin.read().replace("\r\n", "\n").replace("\\r\\n", "\\n").replace("\\n", "\n"); sys.stdout.write(value.rstrip("\n") + "\n")' \
+            > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
+
+          if ! ssh-keygen -y -f ~/.ssh/id_ed25519 >/dev/null; then
+            echo "DEPLOY_SSH_KEY is not a valid OpenSSH private key. Store the full private key, including its BEGIN/END lines, as a multiline GitHub Actions secret (or use literal \\n line breaks)." >&2
+            exit 1
+          fi
 
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts

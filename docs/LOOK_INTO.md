@@ -5,6 +5,21 @@
 🔲 Build a nicer one-command rollback process
 🔲 Before public M1 rollout: measure second-model-call cost, set a spend alert/cap, and add per-user/IP upload rate limiting
 
+## Post-MVP: improve estimates for mixed foods and drinks
+
+Soups, stews, smoothies, shakes, bowls, and restaurant dishes cannot be
+accurately measured from one image alone: their hidden ingredients, recipe,
+fat/sugar additions, and serving volume are not visually knowable. After MVP,
+test a lightweight correction flow that lets a user optionally provide:
+
+- a recipe, restaurant dish, or packaged-product/brand name;
+- ingredients and rough amounts, or a serving/container size;
+- an additional photo when it materially improves portion context; and
+- corrections to the foods Platter identified.
+
+Keep the default M2 experience lightweight. These inputs should refine a
+range, never imply a photo-only estimate is exact.
+
 ## M1 synchronous analysis: private-MVP operating note
 
 **Decision:** M1 will keep analysis synchronous during private MVP development.

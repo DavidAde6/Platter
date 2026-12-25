@@ -13,12 +13,20 @@ This file is the **product** source of truth: mission, tone, what the app looks 
 | `[MVP.md](MVP.md)`                           | The buildable subset of this doc for v1, and what it cuts                        |
 | `[Guide.md](Guide.md)`                       | How upload and analysis work **today**                                           |
 | `[AnalysisPipeline.md](AnalysisPipeline.md)` | Quality → foods → nutrition pipeline design                                      |
-| `[PLANS.txt](../PLANS.txt)`                  | Phased engineering build (visual understanding, nutrition ranges, later spatial) |
+| `[LOOK_INTO.md](LOOK_INTO.md)`                | Deliberately deferred post-MVP and operational work                               |
 
 
 ---
 
 
+
+## Current milestone note
+
+M1 visible-food identification is now implemented. M2 adds nutrition ranges;
+it does not promise exact nutrition for mixed foods or drinks. Optional
+recipe, serving-size, brand, and correction inputs are post-MVP work tracked
+in [`LOOK_INTO.md`](LOOK_INTO.md). References below to pre-M1 schema names or
+M1 as future work are historical and should not guide implementation.
 
 ## Table of contents
 

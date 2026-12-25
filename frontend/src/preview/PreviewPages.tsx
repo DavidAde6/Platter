@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  ArrowLeft, ArrowRight, BadgeCheck, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleHelp, Heart, Leaf,
-  MapPin, ScanLine, SlidersHorizontal, Sparkles, ThumbsDown, ThumbsUp, UtensilsCrossed,
+  ArrowLeft, ArrowRight, BadgeCheck, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleHelp, Clock3, Heart, Leaf,
+  LogOut, Mail, MapPin, Pencil, ScanLine, Search, SlidersHorizontal, Sparkles, ThumbsDown, ThumbsUp, UserRound, UtensilsCrossed,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { discoveryMeals, preferenceGroups, visibleFoods } from './previewData'
+import { ScanExperience, type ScanPhase } from '../components/meal/ScanExperience'
+import { discoveryMeals, loggedMeals, preferenceGroups, visibleFoods } from './previewData'
 import image1 from '../../../docs/Images/1.jpg'
 import image2 from '../../../docs/Images/2.jpg'
 import image3 from '../../../docs/Images/3.jpg'
@@ -37,7 +38,78 @@ function StepActions({ back, next, nextLabel }: { back?: string; next: string; n
   )
 }
 
-export function PreviewScanPage() {
+function PreviewAuthFrame({ eyebrow, title, children, footer }: { eyebrow: string; title: string; children: ReactNode; footer: ReactNode }) {
+  return <section className="preview-auth-page preview-page">
+    <div className="preview-auth-page__intro">
+      <span className="preview-brand__mark" aria-hidden="true"><span /></span>
+      <PageIntro eyebrow={eyebrow} title={title}>A quieter place to keep the meals, ideas, and little details that work for you.</PageIntro>
+    </div>
+    <div className="preview-auth-card">
+      <div className="preview-disclosure">Concept preview</div>
+      {children}
+      <p className="preview-auth-card__footer">{footer}</p>
+    </div>
+  </section>
+}
+
+export function PreviewLoginPage() {
+  return <PreviewAuthFrame eyebrow="Welcome back" title="Good to see you." footer={<>New to Platter? <Link to="/preview/signup">Create an account</Link></>}>
+    <form className="preview-form" onSubmit={(event) => event.preventDefault()}>
+      <label>Email <span><Mail aria-hidden="true" /><input type="email" placeholder="you@example.com" autoComplete="email" /></span></label>
+      <label>Password <input type="password" placeholder="Your password" autoComplete="current-password" /></label>
+      <Link className="preview-text-link" to="/preview/signup">Forgot password?</Link>
+      <Link className="preview-button preview-form__submit" to="/preview/profile">Sign in <ArrowRight aria-hidden="true" /></Link>
+    </form>
+  </PreviewAuthFrame>
+}
+
+export function PreviewSignupPage() {
+  return <PreviewAuthFrame eyebrow="Join Platter" title="Make room for what nourishes you." footer={<>Already have an account? <Link to="/preview/login">Sign in</Link></>}>
+    <form className="preview-form" onSubmit={(event) => event.preventDefault()}>
+      <label>What should we call you? <input type="text" placeholder="Your name" autoComplete="name" /></label>
+      <label>Email <span><Mail aria-hidden="true" /><input type="email" placeholder="you@example.com" autoComplete="email" /></span></label>
+      <label>Create a password <input type="password" placeholder="At least 8 characters" autoComplete="new-password" /></label>
+      <p className="preview-form__note">No calorie goals or food rules required. You can make this space your own.</p>
+      <Link className="preview-button preview-form__submit" to="/preview/profile">Create account <ArrowRight aria-hidden="true" /></Link>
+    </form>
+  </PreviewAuthFrame>
+}
+
+export function PreviewProfilePage() {
+  return <section className="preview-page preview-profile-page">
+    <div className="preview-profile-hero">
+      <div className="preview-profile-avatar"><UserRound aria-hidden="true" /></div>
+      <div><span className="section-kicker">Your Platter</span><h1>Hi, Maya.</h1><p>Member since September 2026</p></div>
+      <Link className="preview-button preview-button--quiet" to="/preview/profile/edit"><Pencil aria-hidden="true" /> Edit profile</Link>
+    </div>
+    <section className="preview-profile-card" aria-labelledby="profile-details-title">
+      <div><span className="section-kicker">Account details</span><h2 id="profile-details-title">Your preferences, at a glance.</h2></div>
+      <dl>
+        <div><dt>Email</dt><dd>maya@platter.example</dd></div>
+        <div><dt>Daily energy target</dt><dd>Not set <small>— keeping things flexible</small></dd></div>
+        <div><dt>Meal reminders</dt><dd>Off</dd></div>
+      </dl>
+    </section>
+    <section className="preview-profile-note"><Sparkles aria-hidden="true" /><p>Your account is a gentle home for the meals and tastes you want to remember.</p></section>
+    <Link className="preview-signout" to="/preview/login"><LogOut aria-hidden="true" /> Sign out</Link>
+  </section>
+}
+
+export function PreviewEditProfilePage() {
+  return <section className="preview-page preview-edit-profile-page">
+    <Link className="preview-back-link" to="/preview/profile"><ArrowLeft aria-hidden="true" /> Back to profile</Link>
+    <div className="preview-edit-profile-page__heading"><PageIntro eyebrow="Account settings" title="Edit your profile.">Update your account details and preferences.</PageIntro></div>
+    <form className="preview-profile-form" onSubmit={(event) => event.preventDefault()}>
+      <label>Your name <input type="text" defaultValue="Maya" autoComplete="name" /></label>
+      <label>Email address <input type="email" defaultValue="maya@platter.example" disabled /></label>
+      <label>Daily energy target <span className="preview-input-suffix"><input type="number" placeholder="Optional" /><em>kcal</em></span><small>Leave this blank if you prefer no target.</small></label>
+      <label>New password <input type="password" placeholder="Leave blank to keep your current password" autoComplete="new-password" /></label>
+      <div className="preview-profile-form__actions"><Link className="preview-button preview-button--quiet" to="/preview/profile">Cancel</Link><Link className="preview-button" to="/preview/profile">Save changes <Check aria-hidden="true" /></Link></div>
+    </form>
+  </section>
+}
+
+export function PreviewScanLegacyPage() {
   return (
     <section className="preview-page preview-page--scan">
       <div className="preview-two-column">
@@ -68,6 +140,164 @@ export function PreviewScanPage() {
         <Link to="/preview/preferences" className="scan-action-button scan-action-button--primary"><BookmarkPlus aria-hidden="true" /><span>Record meal</span></Link>
         <button type="button" className="scan-action-button scan-action-button--score"><BadgeCheck aria-hidden="true" /><span>Meal score</span></button>
       </div>
+    </section>
+  )
+}
+
+export function PreviewScanPage() {
+  const [phase, setPhase] = useState<ScanPhase>('idle')
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const timers = useRef<number[]>([])
+
+  useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), [])
+
+  const reset = () => {
+    timers.current.forEach((timer) => window.clearTimeout(timer))
+    timers.current = []
+    setImageUrl(null)
+    setPhase('idle')
+  }
+
+  const handleSelectFile = (file: File) => {
+    reset()
+    const reader = new FileReader()
+    reader.onload = () => {
+      setImageUrl(String(reader.result ?? ''))
+      setPhase('uploading')
+      timers.current = [
+        window.setTimeout(() => setPhase('analysing'), 700),
+        window.setTimeout(() => setPhase('complete'), 2100),
+      ]
+    }
+    reader.onerror = () => setPhase('error')
+    reader.readAsDataURL(file)
+  }
+
+  return (
+    <section className="preview-page preview-page--scan">
+      <ScanExperience
+        phase={phase}
+        imageUrl={imageUrl}
+        foods={visibleFoods.map((food) => ({ label: food.name, detail: food.detail }))}
+        nutrition={{
+          status: 'available',
+          energyKcal: { min: 520, max: 680 },
+          proteinG: { min: 18, max: 25 },
+          carbohydrateG: { min: 65, max: 82 },
+          fatG: { min: 19, max: 28 },
+          fiberG: { min: 13, max: 17 },
+          sugarsG: { min: 9, max: 14 },
+          sodiumMg: { min: 620, max: 980 },
+        }}
+        errorMessage={phase === 'error' ? 'We could not read that photo. Please choose another image.' : undefined}
+        onSelectFile={handleSelectFile}
+        onRetry={reset}
+      />
+    </section>
+  )
+}
+
+const scanFlowPhases: { phase: ScanPhase; label: string }[] = [
+  { phase: 'idle', label: 'Idle' },
+  { phase: 'uploading', label: 'Uploading' },
+  { phase: 'analysing', label: 'Analysing' },
+  { phase: 'complete', label: 'Complete' },
+  { phase: 'unavailable', label: 'Unavailable' },
+  { phase: 'rejected', label: 'Rejected' },
+  { phase: 'error', label: 'Error' },
+]
+
+export function PreviewScanFlowPage() {
+  const [phase, setPhase] = useState<ScanPhase>('idle')
+  const showImage = phase !== 'idle'
+
+  return (
+    <section className="preview-page preview-page--scan-flow">
+      <div className="scan-flow-controls" aria-label="Scan state preview controls">
+        <div><span className="section-kicker">Interaction study</span><h1>Scan flow</h1></div>
+        <div role="group" aria-label="Choose scan state">
+          {scanFlowPhases.map((item) => <button key={item.phase} type="button" className={phase === item.phase ? 'is-selected' : ''} onClick={() => setPhase(item.phase)}>{item.label}</button>)}
+        </div>
+      </div>
+      <ScanExperience
+        phase={phase}
+        imageUrl={showImage ? image1 : null}
+        foods={visibleFoods.map((food) => ({ label: food.name, detail: food.detail }))}
+        nutrition={{
+          status: 'available',
+          energyKcal: { min: 520, max: 680 },
+          proteinG: { min: 18, max: 25 },
+          carbohydrateG: { min: 65, max: 82 },
+          fatG: { min: 19, max: 28 },
+          fiberG: { min: 13, max: 17 },
+          sugarsG: { min: 9, max: 14 },
+          sodiumMg: { min: 620, max: 980 },
+        }}
+        errorMessage={phase === 'error' ? 'The analysis request did not finish. Your photo is still here—please try again.' : undefined}
+        onSelectFile={() => setPhase('uploading')}
+        onRetry={() => setPhase('idle')}
+      />
+    </section>
+  )
+}
+
+const logImages = [image1, image2, image3]
+
+export function PreviewLogPage() {
+  return (
+    <section className="preview-page preview-page--log">
+      <header className="log-page-header">
+        <PageIntro eyebrow="Your meals" title="A little look back.">
+          The meals you scan, collected without the pressure of a scorecard.
+        </PageIntro>
+        <div className="log-page-actions" aria-label="Meal log options">
+          <button type="button" className="round-icon-button" aria-label="Search meals"><Search aria-hidden="true" /></button>
+          <button type="button" className="round-icon-button" aria-label="Filter meals"><SlidersHorizontal aria-hidden="true" /></button>
+        </div>
+      </header>
+      <div className="preview-disclosure">Concept preview</div>
+      <section className="meal-log-list" aria-label="Meal log preview">
+        {loggedMeals.map((meal, index) => (
+          <article className="meal-log-entry" key={`${meal.day}-${meal.name}`}>
+            <img src={logImages[index]} alt="" />
+            <div className="meal-log-entry__copy">
+              <div className="meal-log-entry__meta"><span>{meal.day}</span><span><Clock3 aria-hidden="true" /> {meal.time}</span></div>
+              <h2>{meal.name}</h2>
+              <p>{meal.detail}</p>
+            </div>
+            <ArrowRight className="meal-log-entry__arrow" aria-hidden="true" />
+          </article>
+        ))}
+      </section>
+      <aside className="log-page-note"><Sparkles aria-hidden="true" /><p>Over time, your log can make it easier to return to meals that felt just right.</p></aside>
+    </section>
+  )
+}
+
+export function PreviewTrendsPage() {
+  return (
+    <section className="preview-page preview-page--trends">
+      <div className="trends-page-intro">
+        <PageIntro eyebrow="Trends" title="Patterns, without the pressure.">
+          A calmer way to notice what you return to—when there is enough of your own meal history to make it useful.
+        </PageIntro>
+        <span className="coming-soon-pill">Coming soon</span>
+      </div>
+      <section className="trends-feature-card">
+        <div>
+          <span className="section-kicker">A future look back</span>
+          <h2>Your food story should feel like context, not a report card.</h2>
+          <p>Trends will surface a small number of useful observations from meals you choose to keep—never calorie targets, streaks, or grades.</p>
+        </div>
+        <div className="trends-illustration" aria-hidden="true">
+          <span /><span /><span /><span /><span /><span /><span />
+        </div>
+      </section>
+      <section className="trends-preview-grid" aria-label="Potential future trend categories">
+        <article><span className="section-kicker">Repeat meals</span><h2>The meals worth making again.</h2><p>Find familiar plates when deciding what sounds good feels hard.</p></article>
+        <article><span className="section-kicker">Ingredients</span><h2>What keeps showing up.</h2><p>Notice ingredients and flavors that naturally fit your routine.</p></article>
+        <article><span className="section-kicker">Rhythm</span><h2>Your everyday cadence.</h2><p>See gentle patterns in when and how you tend to eat—only when they help.</p></article>
+      </section>
     </section>
   )
 }

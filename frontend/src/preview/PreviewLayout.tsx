@@ -1,12 +1,15 @@
-import { Camera, Compass, Heart, Menu, Sparkles } from 'lucide-react'
+import { CalendarDays, Camera, ChartNoAxesColumnIncreasing, Compass, Menu, Sparkles, UserRound } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { previewSteps } from './previewData'
+import './preview.css'
 
 const mobileLinks = [
   { path: '/preview/scan', label: 'Scan', icon: Camera },
+  { path: '/preview/log', label: 'Logs', icon: CalendarDays },
+  { path: '/preview/trends', label: 'Trends', icon: ChartNoAxesColumnIncreasing },
   { path: '/preview/discover', label: 'Discover', icon: Compass },
   { path: '/preview/swaps', label: 'Make it yours', icon: Sparkles },
-  { path: '/preview/remember', label: 'Remember', icon: Heart },
+  { path: '/preview/profile', label: 'Profile', icon: UserRound },
 ]
 
 export function PreviewLayout() {
@@ -18,12 +21,16 @@ export function PreviewLayout() {
           <span>Platter</span>
         </NavLink>
         <nav className="preview-header__nav" aria-label="Preview navigation">
-          {previewSteps.slice(0, 3).map((step) => (
+          {previewSteps.slice(0, 5).map((step) => (
             <NavLink key={step.path} to={step.path} className={({ isActive }) => `preview-header__link${isActive ? ' is-active' : ''}`}>
               {step.shortLabel}
             </NavLink>
           ))}
         </nav>
+        <NavLink to="/preview/profile" className={({ isActive }) => `preview-account-link${isActive ? ' is-active' : ''}`}>
+          <UserRound aria-hidden="true" />
+          <span>Profile</span>
+        </NavLink>
         <button className="preview-menu" type="button" aria-label="Preview navigation menu">
           <Menu aria-hidden="true" />
         </button>

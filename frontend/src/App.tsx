@@ -1,5 +1,5 @@
 import './App.css'
-import './preview/preview.css'
+import './app-layout.css'
 import { NavLink, Outlet } from 'react-router-dom'
 import { CalendarDays, Camera, ChartNoAxesColumnIncreasing, Compass, SlidersHorizontal, UserRound } from 'lucide-react'
 import { useAuth } from './context/useAuth'

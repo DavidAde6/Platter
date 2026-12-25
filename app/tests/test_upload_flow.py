@@ -67,7 +67,21 @@ def _stub_r2(monkeypatch):
 
 def _upload(monkeypatch, committed_user_id: int, vision_payload: dict) -> "meals.MealUploadResponse":
     monkeypatch.setattr(meals, "upload_meal_images", lambda *a, **k: _fake_assets())
-    monkeypatch.setattr(meals, "run_image_quality_graph", lambda _content: vision_payload)
+    monkeypatch.setattr(
+        meals,
+        "run_meal_analysis_graph",
+        lambda _content, _technical: {
+            "vision_quality": vision_payload,
+            "quality_context": {"recommended_action": vision_payload.get("recommended_action")},
+            "visible_foods": (
+                {"reason": "photo_rejected"}
+                if vision_payload.get("recommended_action") == "reject"
+                else {"result": "unavailable", "visible_foods": [], "uncertainties": []}
+                if "analysis_error" not in vision_payload
+                else vision_payload
+            ),
+        },
+    )
     return meals.create_meal_with_metadata(
         committed_user_id, "web_upload", metadata={"filename": "test.jpg"},
         content=_real_jpeg_bytes(),
@@ -107,7 +121,7 @@ class TestHappyPath:
             "SELECT count(*) AS n FROM analysis_artifacts WHERE meal_id = %s",
             (resp.meal_id,),
         )
-        assert cur.fetchone()["n"] == 2
+        assert cur.fetchone()["n"] == 4
 
         cur.execute(
             "SELECT status FROM analysis_runs WHERE meal_id = %s", (resp.meal_id,)

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+SIGNUPS_CLOSED = "Sign-ups are closed for now while we test Platter. If you already have an account, you can still sign in."
+
 EMPTY_FILE = "That file is empty. Choose the photo again, or pick a different one."
 UNSUPPORTED_TYPE = "We can't read that type of file. Use a JPG, PNG, WEBP or HEIC photo."
 FILE_TOO_LARGE = "That photo is over 15 MB. Choose a smaller one, or take a screenshot of it and upload that."

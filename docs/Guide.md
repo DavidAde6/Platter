@@ -315,7 +315,8 @@ All meal routes require `Authorization: Bearer <token>`.
 | `GET` | `/api/meals` | `get_meals` | List user's meals, newest first (`?limit=`, default 100, max 200) |
 | `GET` | `/api/meals/{meal_id}` | `get_meal` | One meal with its gate verdict and identified foods |
 | `GET` | `/api/meals/{meal_id}/image?variant=original\|thumbnail` | `get_meal_image` | Auth-proxied image bytes from R2 |
-| `POST` | `/api/auth/signup` | `signup` | Create account |
+| `GET` | `/api/auth/signup` | `signup_status` | Whether new accounts are accepted |
+| `POST` | `/api/auth/signup` | `signup` | Create account; 403 unless `SIGNUPS_OPEN=true` |
 | `POST` | `/api/auth/login` | `login` | Get JWT |
 | `GET` | `/api/users/me` | `get_me` | Current user profile |
 | `PATCH` | `/api/users/me` | `patch_me` | Update profile |

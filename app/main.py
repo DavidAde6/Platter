@@ -1,4 +1,5 @@
 import logging
+import os
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -82,8 +83,23 @@ async def health():
     return {"status": "healthy"}
 
 
+def signups_open() -> bool:
+    """Closed unless SIGNUPS_OPEN=true, so a missing setting never opens them.
+
+    There is no upload limit yet (docs/LOOK_INTO.md), and every scan costs money.
+    """
+    return os.environ.get("SIGNUPS_OPEN", "").strip().lower() == "true"
+
+
+@app.get("/api/auth/signup")
+async def signup_status() -> dict[str, bool]:
+    return {"open": signups_open()}
+
+
 @app.post("/api/auth/signup", response_model=AuthResponse)
 async def signup(body: SignupRequest):
+    if not signups_open():
+        raise HTTPException(status_code=403, detail=user_messages.SIGNUPS_CLOSED)
     try:
         user = create_user(body)
     except ValueError as exc:

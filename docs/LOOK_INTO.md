@@ -125,9 +125,8 @@ and nothing stops one account or a script from uploading all day.
 - Also limit new accounts per IP address, or people can sign up again for more scans.
 - Check the limit before saving the photo or calling Claude, and say when it resets.
 - Set a spending limit and alert in the Claude Console as a backstop.
-- Until this exists, keep `VITE_PUBLIC_ACCESS_GATE=true` in
-  `.github/workflows/prod.yaml`. That only hides the pages, so sign-up and upload
-  on the API need closing too.
+- Until this exists, keep sign-ups closed. The server refuses new accounts unless
+  `SIGNUPS_OPEN=true` is in its environment file. Existing accounts have no limit.
 
 ## Portion accuracy
 

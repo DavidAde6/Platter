@@ -181,6 +181,27 @@ def replace_foods(
     return len(rows)
 
 
+_NUTRITION_FIELDS = (
+    "match_status", "fdc_id", "usda_name", "data_type",
+    "kcal_100g", "protein_100g", "carbs_100g", "fat_100g",
+    "grams_low", "grams_likely", "grams_high",
+)
+
+
+def insert_food_nutrition(cur: Cursor, *, run_id: int, foods: Sequence[dict[str, Any]]) -> None:
+    """One row per food, in the same order as replace_foods() was given them."""
+    cur.executemany(
+        f"""
+        INSERT INTO meal_food_nutrition (run_id, ordinal, {", ".join(_NUTRITION_FIELDS)})
+        VALUES (%s, %s{", %s" * len(_NUTRITION_FIELDS)})
+        """,
+        [
+            (run_id, ordinal, *(food.get(name) for name in _NUTRITION_FIELDS))
+            for ordinal, food in enumerate(foods)
+        ],
+    )
+
+
 def latest_artifacts(cur: Cursor, meal_id: int) -> dict[str, dict[str, Any]]:
     """Stage name -> payload, for this meal's latest run.
 

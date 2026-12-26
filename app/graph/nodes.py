@@ -18,12 +18,16 @@ QUALITY_MODEL = "claude-haiku-5-5"
 VISIBLE_FOODS_MODEL = "claude-haiku-5-5"
 # US dollars per million (input, output) tokens, for prompts up to 100K tokens.
 # Used only to record what each call cost; add a row when a model changes.
-MODEL_PRICES = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-6": (2.00, 10.00)}
+MODEL_PRICES = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-6": (2.00, 10.00),
+                "claude-opus-5-6": (4.00, 20.00)}
 # Haiku 5.5 thinks by default and thinking counts toward max_tokens, so the
 # budget leaves room for both the thinking and the JSON answer.
 QUALITY_EFFORT = "medium"
 QUALITY_MAX_TOKENS = 8192
 VISIBLE_FOODS_EFFORT = "medium"
+
+# Per attempt. The proxy drops the whole upload request at 90 seconds.
+CLAUDE_TIMEOUT_SECONDS = 25.0
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +46,7 @@ VISIBLE_FOODS_MAX_TOKENS = 16000
 def _client() -> anthropic.Anthropic:
     # Reads ANTHROPIC_API_KEY from the environment, like the other services.
     # Created lazily and cached so importing the graph never needs a key.
-    return anthropic.Anthropic()
+    return anthropic.Anthropic(timeout=CLAUDE_TIMEOUT_SECONDS, max_retries=1)
 
 
 def _usage(response: Any) -> dict[str, Any]:

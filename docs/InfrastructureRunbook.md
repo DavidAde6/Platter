@@ -21,7 +21,7 @@ Namecheap (domain registration: useplatter.ca)
                                 └─ backend (FastAPI + Uvicorn)
                                      ├─ Neon Postgres (DATABASE_URL via -pooler)
                                      ├─ Cloudflare R2 (private bucket, S3 API)
-                                     ├─ Anthropic API (claude-opus-4-8)
+                                     ├─ Anthropic API (claude-haiku-5-5)
                                      └─ USDA FoodData Central (reserved for M2)
 
 GitHub (source + Actions CI/CD) ──▶ GHCR (private container images) ──▶ SSH deploy to VPS
@@ -107,7 +107,7 @@ Every item below was verified against `.github/workflows/deploy.yml`,
 |---|---|---|
 | Trigger | Push to `main` runs `.github/workflows/deploy.yml` | `.github/workflows/deploy.yml` |
 | Built images | `ghcr.io/<owner>/platter-backend:<git_sha>` and `ghcr.io/<owner>/platter-frontend:<git_sha>` | `.github/workflows/deploy.yml` |
-| Frontend build args | `VITE_API_URL=` (empty), `VITE_PUBLIC_ACCESS_GATE=true`, `BUILD_SHA=<git_sha>` | `.github/workflows/deploy.yml`, `frontend/Dockerfile` |
+| Frontend build args | `VITE_API_URL=` (empty), `VITE_PUBLIC_ACCESS_GATE=false`, `BUILD_SHA=<git_sha>` | `.github/workflows/deploy.yml`, `frontend/Dockerfile` |
 | GitHub repo secrets | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` | `.github/workflows/deploy.yml`, `deploy/README.md` |
 | GitHub permissions | `contents: read`, `packages: write` (uses `GITHUB_TOKEN`) | `.github/workflows/deploy.yml` |
 | Deploy verification | Polls `https://useplatter.ca/build.json` for `{"git_sha":"<git_sha>"}` | `.github/workflows/deploy.yml`, `deploy/nginx.conf` |
@@ -119,7 +119,7 @@ Every item below was verified against `.github/workflows/deploy.yml`,
 | Variable | Purpose | Failure Behavior if Cut Off |
 |---|---|---|
 | `JWT_SECRET` | Signs/verifies HS256 user session JWTs (`7` day expiry). Changing it logs all users out. | Users get `401` and must log in again. |
-| `ANTHROPIC_API_KEY` | Vision analysis (`claude-opus-4-8`) in `app/graph/nodes.py` | Storage gate fails **open** (OpenCV checks only); `nutrition_ready` fails **closed** (`false`). Uploads still succeed. |
+| `ANTHROPIC_API_KEY` | Vision analysis (`claude-haiku-5-5`) in `app/graph/nodes.py` | Storage gate fails **open** (OpenCV checks only); `nutrition_ready` fails **closed** (`false`). Uploads still succeed. |
 | `USDA_API_KEY` | Reserved for M2 nutrition lookup. **Required** at startup by `deploy/docker-compose.prod.yml` (`:?`). | Stack fails to start if missing/empty in `.env`. |
 | `UVICORN_WORKERS`, `DB_POOL_MIN_SIZE`, `DB_POOL_MAX_SIZE` | Worker count & per-worker psycopg pool bounds (`.env.example`: `2`, `0`, `3`) | Stack fails to start if `UVICORN_WORKERS` or `DB_POOL_MAX_SIZE` is unset. |
 
@@ -241,7 +241,7 @@ Because Cloudflare currently hosts **three** pieces (DNS/edge, Tunnel, and R2), 
 
 **Impact:** Automated deploys on push to `main` stop. Running containers on the VPS keep running unaffected.
 
-**Workaround:** Build images locally or on the VPS from a repo clone (`docker build ./app`, `docker build --build-arg VITE_API_URL= --build-arg VITE_PUBLIC_ACCESS_GATE=true --build-arg BUILD_SHA=$(git rev-parse HEAD) ./frontend`) and pass those local image tags to `deploy/remote-deploy.sh`.
+**Workaround:** Build images locally or on the VPS from a repo clone (`docker build ./app`, `docker build --build-arg VITE_API_URL= --build-arg VITE_PUBLIC_ACCESS_GATE=false --build-arg BUILD_SHA=$(git rev-parse HEAD) ./frontend`) and pass those local image tags to `deploy/remote-deploy.sh`.
 
 ---
 

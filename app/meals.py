@@ -40,11 +40,13 @@ from typing import Any, Callable
 
 from pydantic import BaseModel
 
+import nutrition
 from graph import run_meal_analysis_graph
 from graph.builder import PIPELINE_VERSION
 from graph.nodes import (PROMPT_VERSION, QUALITY_MODEL, VISIBLE_FOODS_MODEL,
                          VISIBLE_FOODS_PROMPT_VERSION, VISIBLE_FOODS_RULES_VERSION)
 from image_quality import analyze_image_quality, analyzer_config_hash
+from nutrition import MealNutrition
 from quality_decision import DECISION_RULES_VERSION, QualityDecision, evaluate_quality
 from repositories import analysis as analysis_repo
 from repositories import images as images_repo
@@ -97,6 +99,8 @@ class MealPublic(BaseModel):
     likely_meal_type: str | None = None
     food_analysis_status: str = "not_applicable"
     food_labels: list[str] = []
+    # None for meals scanned before nutrition existed, or with no foods.
+    nutrition: MealNutrition | None = None
 
 
 class MealDetail(MealPublic):
@@ -250,8 +254,10 @@ def run_meal_analysis(content: bytes) -> _AnalysisResult:
     failures in the payload and never raise, so a degraded stage cannot take
     the upload down with it.
     """
+    started = time.perf_counter()
     technical, technical_ms = _timed(lambda: analyze_image_quality(content))
-    graph_result, graph_ms = _timed(lambda: run_meal_analysis_graph(content, technical))
+    graph_result = run_meal_analysis_graph(content, technical)
+    latency = graph_result.get("latency_ms", {})
     vision = graph_result["vision_quality"]
 
     stages = [
@@ -264,7 +270,7 @@ def run_meal_analysis(content: bytes) -> _AnalysisResult:
         _StageResult(
             stage="vision_quality",
             payload=vision,
-            latency_ms=graph_ms,
+            latency_ms=latency.get("vision_quality", 0),
             model_id=QUALITY_MODEL,
             prompt_version=PROMPT_VERSION,
         ),
@@ -279,11 +285,24 @@ def run_meal_analysis(content: bytes) -> _AnalysisResult:
             stage="quality_context", payload=graph_result["quality_context"], latency_ms=0,
         ))
     stages.append(_StageResult(
-        stage="visible_foods", payload=graph_result["visible_foods"], latency_ms=graph_ms,
+        stage="visible_foods", payload=graph_result["visible_foods"],
+        latency_ms=latency.get("visible_foods", 0),
         model_id=VISIBLE_FOODS_MODEL if decision.accepted else None,
         prompt_version=VISIBLE_FOODS_PROMPT_VERSION if decision.accepted else None,
         config_hash=VISIBLE_FOODS_RULES_VERSION if decision.accepted else None,
     ))
+    foods = graph_result["visible_foods"].get("visible_foods")
+    if decision.nutrition_ready and foods:
+        payload, nutrition_ms = _timed(lambda: nutrition.estimate_nutrition(
+            graph_result["image_b64"], foods, graph_result["quality_context"],
+            elapsed_seconds=time.perf_counter() - started,
+        ))
+        stages.append(_StageResult(
+            stage="nutrition", payload=payload, latency_ms=nutrition_ms,
+            model_id=nutrition.NUTRITION_MODEL,
+            prompt_version=nutrition.NUTRITION_PROMPT_VERSION,
+            config_hash=nutrition.NUTRITION_RULES_VERSION,
+        ))
     return _AnalysisResult(decision=decision, stages=stages)
 
 
@@ -330,6 +349,7 @@ def _to_public(row: MealListRow) -> MealPublic:
         likely_meal_type=row.likely_meal_type,
         food_analysis_status=row.food_analysis_status,
         food_labels=row.food_labels,
+        nutrition=nutrition.summarize(row.nutrition_foods),
     )
 
 
@@ -384,6 +404,9 @@ def _analyze_and_save(meal_id: int, content: bytes) -> tuple[_AnalysisResult, di
             analysis_repo.replace_foods(
                 cur, run_id=run_id, meal_id=meal_id, foods=visible["visible_foods"]
             )
+        estimate = next((s.payload for s in analysis.stages if s.stage == "nutrition"), None)
+        if estimate:
+            analysis_repo.insert_food_nutrition(cur, run_id=run_id, foods=estimate["foods"])
         analysis_repo.insert_verdict(
             cur,
             run_id=run_id,

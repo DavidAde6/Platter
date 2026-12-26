@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from pathlib import Path
@@ -198,7 +199,10 @@ async def upload_img(
 
     # The user gets a fixed message; the real cause goes to the server log.
     try:
-        return create_meal_with_metadata(
+        # In a thread: it waits on R2, Claude and USDA for many seconds, and
+        # would otherwise block every other request on this worker.
+        return await run_in_threadpool(
+            create_meal_with_metadata,
             user_id,
             "web_upload",
             metadata,

@@ -32,6 +32,11 @@ matching, coarse portions, and honest calorie/macro ranges. References below
 that label visual understanding as planned are retained as design history and
 do not override this status.
 
+**Status note:** parts of this document describe segmentation, fusion, and
+graph shapes that were proposed before the current M1 implementation. Use
+[`Guide.md`](Guide.md) for implemented behavior and [`M2.md`](M2.md) for the
+active M2 sequence and decisions.
+
 ## Overview
 
 Upload analysis today answers one question: **"Is this a usable food photo?"** The next stages answer:
@@ -63,7 +68,7 @@ OpenCV checks: blur, brightness, over/underexposure, resolution. Stored under `d
 
 **Vision layer** — `app/graph/nodes.py` → `image_quality_node`
 
-Claude (`claude-opus-4-8`) with structured JSON via `DETECTED_ISSUES_SCHEMA` in `app/graph/schema.py`. Stored under `detected_issues.vision`.
+Claude (`claude-haiku-5-5`) with structured JSON via `DETECTED_ISSUES_SCHEMA` in `app/graph/schema.py`. Stored under `detected_issues.vision`.
 
 **Gating** — `app/quality_decision.py` → `evaluate_quality()`
 

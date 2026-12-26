@@ -24,8 +24,11 @@ Platter is an AI-powered web app that helps users make smarter food choices. The
 M1 is complete: accepted meal photos now produce visible-food labels with
 per-item confidence and explicit ambiguity. `Scan.tsx` reads the meal-detail
 endpoint after upload and renders those foods. `nutrition_ready` remains an
-eligibility gate only; M2 will add USDA matching, coarse portions, and
-calorie/macro ranges.
+eligibility gate only.
+
+M2's first version is built: each food is matched to USDA and given a portion, and
+Scan and Logs show calories and macros with a range. See `app/nutrition.py` and
+[`M2.md`](M2.md).
 
 Production deployment is the Cloudflare Tunnel + single-VM Docker Compose
 topology in [`Architecture.md`](Architecture.md). Older Kubernetes references
@@ -125,11 +128,13 @@ create_meal_with_metadata()  (app/meals.py)
         |      UPDATE meals SET lifecycle='stored'   -- commit
         |
         |  run_meal_analysis()                       -- NO transaction held
-        |     (OpenCV technical_quality + Claude vision_quality,
-        |      each timed; evaluate_quality() combines them)
+        |     (OpenCV technical_quality, Claude vision_quality,
+        |      evaluate_quality(), Claude visible_foods, then nutrition:
+        |      USDA search + Claude match and grams. Each is timed.)
         |
         |  T3: INSERT analysis_runs, analysis_artifacts (one per stage),
-        |      meal_gate_verdicts, meal_foods          -- commit
+        |      meal_gate_verdicts, meal_foods,
+        |      meal_food_nutrition                       -- commit
         |
         v
 GET the meal back through v_meal_detail -> MealUploadResponse
@@ -449,6 +454,14 @@ A full column-per-field projection of `quality_decision.QualityDecision` — all
 
 One row per identified food for a run — a **derived projection** of the `visible_foods` artifact, not a second source of truth. `label_norm` is a generated column (`lower(btrim(label))`), indexed, and is the join key Phase 2's USDA lookup and any later avoid-list check will use.
 
+### `meal_food_nutrition`
+
+One row per food in a run: the match result (`matched`, `substitute`, `no_match` or `unavailable`), the USDA entry and its nutrients per 100 g, and the model's raw gram estimate. Calories and totals are calculated on read by `nutrition.summarize()` and returned as `nutrition` by both meal endpoints; it is `null` for meals scanned before M2.
+
+### `usda_search_cache`
+
+USDA search results per food name, reused for 30 days. Failed searches are not stored.
+
 ### Views — the read contract
 
 | View | Serves |
@@ -605,7 +618,7 @@ These are design notes from earlier docs and code comments — **not implemented
 
 - User login, UI, and persistent Postgres — **done**
 - Migrations, baseline DDL, analysis run/artifact model, repositories, DB test scaffolding — **done**
-- Visual understanding → nutrition (Phases 1–2) — **next**
+- Visual understanding → nutrition (Phases 1–2) — **first version done**; portion accuracy is not yet measured
 
 ### Nutrition analysis pipeline (future LangGraph nodes)
 

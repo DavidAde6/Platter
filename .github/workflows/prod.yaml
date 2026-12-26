@@ -59,6 +59,7 @@ jobs:
       - name: Configure SSH
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_SSH_KEY_PASSPHRASE: ${{ secrets.DEPLOY_SSH_KEY_PASSPHRASE }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           install -d -m 700 ~/.ssh
@@ -71,10 +72,25 @@ jobs:
             > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
 
-          if ! ssh-keygen -y -f ~/.ssh/id_ed25519 >/dev/null; then
-            echo "DEPLOY_SSH_KEY is not a valid OpenSSH private key. Store the full private key, including its BEGIN/END lines, as a multiline GitHub Actions secret (or use literal \\n line breaks)." >&2
+          # Keep encrypted keys encrypted. ssh-add reads the passphrase through
+          # askpass when the optional secret is set; it runs without prompting
+          # when the key has no passphrase.
+          eval "$(ssh-agent -s)"
+          cat > ~/.ssh/askpass <<'ASKPASS'
+          #!/bin/sh
+          printf '%s\n' "$DEPLOY_SSH_KEY_PASSPHRASE"
+          ASKPASS
+          chmod 700 ~/.ssh/askpass
+          export SSH_ASKPASS="$HOME/.ssh/askpass"
+          export SSH_ASKPASS_REQUIRE=force
+          export DISPLAY=:0
+
+          if ! ssh-add ~/.ssh/id_ed25519 </dev/null; then
+            echo "Could not load DEPLOY_SSH_KEY. Check that it is the complete private key and, if encrypted, that DEPLOY_SSH_KEY_PASSPHRASE is correct." >&2
             exit 1
           fi
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          echo "SSH_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
 
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts

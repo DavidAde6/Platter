@@ -1,7 +1,7 @@
 import './App.css'
 import './app-layout.css'
 import { NavLink, Outlet } from 'react-router-dom'
-import { CalendarDays, Camera, ChartNoAxesColumnIncreasing, Compass, SlidersHorizontal, UserRound } from 'lucide-react'
+import { CalendarDays, Camera, UserRound } from 'lucide-react'
 import { useAuth } from './context/useAuth'
 
 function navClass(isActive: boolean) {
@@ -26,9 +26,6 @@ function App() {
           {user ? <>
             <NavLink to="/scan" className={({ isActive }) => navClass(isActive)}>Scan</NavLink>
             <NavLink to="/log" className={({ isActive }) => navClass(isActive)}>Logs</NavLink>
-            <NavLink to="/trends" className={({ isActive }) => navClass(isActive)}>Trends</NavLink>
-            <NavLink to="/taste" className={({ isActive }) => navClass(isActive)}>Taste</NavLink>
-            <NavLink to="/discover" className={({ isActive }) => navClass(isActive)}>Discover</NavLink>
           </> : <>
             <NavLink to="/login" className={({ isActive }) => navClass(isActive)}>Sign in</NavLink>
             <NavLink to="/signup" className="preview-button">Create account</NavLink>
@@ -42,9 +39,6 @@ function App() {
       {user && <nav className="preview-mobile-nav" aria-label="Primary navigation">
         <NavLink to="/scan" className={({ isActive }) => mobileNavClass(isActive)}><Camera aria-hidden="true" /><span>Scan</span></NavLink>
         <NavLink to="/log" className={({ isActive }) => mobileNavClass(isActive)}><CalendarDays aria-hidden="true" /><span>Logs</span></NavLink>
-        <NavLink to="/trends" className={({ isActive }) => mobileNavClass(isActive)}><ChartNoAxesColumnIncreasing aria-hidden="true" /><span>Trends</span></NavLink>
-        <NavLink to="/taste" className={({ isActive }) => mobileNavClass(isActive)}><SlidersHorizontal aria-hidden="true" /><span>Taste</span></NavLink>
-        <NavLink to="/discover" className={({ isActive }) => mobileNavClass(isActive)}><Compass aria-hidden="true" /><span>Discover</span></NavLink>
         <NavLink to="/profile" className={({ isActive }) => mobileNavClass(isActive)}><UserRound aria-hidden="true" /><span>Profile</span></NavLink>
       </nav>}
     </div>

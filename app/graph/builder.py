@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import io
+import time
 from functools import lru_cache
 from typing import Any
 
@@ -26,7 +27,8 @@ MAX_EDGE = 1568
 # Which assembly of stages the graph currently represents. Recorded on
 # analysis_runs so runs from different graph shapes stay comparable.
 # Bump when a node or edge is added, removed or reordered.
-PIPELINE_VERSION = "m1-visible-foods"
+# deploy/remote-deploy.sh checks for this exact value.
+PIPELINE_VERSION = "m2-nutrition"
 
 
 @lru_cache(maxsize=1)
@@ -110,18 +112,31 @@ def food_identification_context(context: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in context.items() if key != "portion_difficulty"}
 
 
+def _elapsed_ms(started: float) -> int:
+    return int((time.perf_counter() - started) * 1000)
+
+
 def run_meal_analysis_graph(content: bytes, technical_quality: dict[str, Any]) -> dict[str, Any]:
-    """Normalize once, then run quality and conditionally visible-foods."""
+    """Normalize once, then run quality and conditionally visible-foods.
+
+    ``latency_ms`` times each model call on its own. ``image_b64`` is the photo
+    as the models saw it, handed on to the nutrition stage.
+    """
     try:
         image_b64 = _to_jpeg_b64(content)
     except Exception:
         error = {"analysis_error": "decode_failed"}
         return {"vision_quality": error, "visible_foods": error, "quality_context": None}
+    started = time.perf_counter()
     result = build_meal_analysis_graph().invoke({"image_b64": image_b64, "media_type": "image/jpeg"})
+    latency = {"vision_quality": _elapsed_ms(started)}
     vision = result.get("detected_issues", {"analysis_error": "no_result"})
     decision = evaluate_quality({"technical": technical_quality, "vision": vision})
     if not decision.accepted:
-        return {"vision_quality": vision, "visible_foods": {"reason": "photo_rejected"}, "quality_context": None}
+        return {"vision_quality": vision, "visible_foods": {"reason": "photo_rejected"}, "quality_context": None, "latency_ms": latency}
     context = build_quality_context(vision)
+    started = time.perf_counter()
     visible = visual_understanding_node({"image_b64": image_b64, "media_type": "image/jpeg", "quality_context": food_identification_context(context)}).get("visible_foods", {"analysis_error": "no_result"})
-    return {"vision_quality": vision, "visible_foods": visible, "quality_context": context}
+    latency["visible_foods"] = _elapsed_ms(started)
+    return {"vision_quality": vision, "visible_foods": visible, "quality_context": context,
+            "latency_ms": latency, "image_b64": image_b64}

@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 import meals
+import nutrition
 from graph import builder, nodes
 from graph.builder import build_quality_context
 from graph.nodes import normalize_visible_foods
@@ -158,7 +159,7 @@ def test_unusable_m1_reply_is_kept_for_diagnosis(monkeypatch):
         assert result == {"analysis_error": "invalid_response", "usage": USAGE, "raw_response": text}
 
 
-@pytest.mark.parametrize("model", [nodes.QUALITY_MODEL, nodes.VISIBLE_FOODS_MODEL])
+@pytest.mark.parametrize("model", [nodes.QUALITY_MODEL, nodes.VISIBLE_FOODS_MODEL, nutrition.NUTRITION_MODEL])
 def test_models_in_use_have_a_price(model):
     assert model in nodes.MODEL_PRICES
 

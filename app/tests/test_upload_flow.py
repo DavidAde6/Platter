@@ -135,6 +135,56 @@ class TestHappyPath:
         assert resp.message
 
 
+RICE = {
+    "match_status": "matched", "fdc_id": 1, "usda_name": "Rice, white, cooked", "data_type": "SR Legacy",
+    "kcal_100g": 130, "protein_100g": 2.7, "carbs_100g": 28, "fat_100g": 0.3,
+    "grams_low": 100, "grams_likely": 150, "grams_high": 250,
+}
+
+
+class TestNutrition:
+    def _scan(self, monkeypatch, user_id, estimate):
+        foods = [{"label": "white rice"}, {"label": "egusi soup"}]
+        monkeypatch.setattr(meals, "upload_meal_images", lambda *a, **k: _fake_assets())
+        monkeypatch.setattr(meals, "run_meal_analysis_graph", lambda _content, _technical: {
+            "vision_quality": ACCEPTED_VISION, "quality_context": {}, "image_b64": "data",
+            "visible_foods": {"result": "identified", "visible_foods": foods, "uncertainties": []}})
+        monkeypatch.setattr(meals.nutrition, "estimate_nutrition", lambda *a, **k: estimate)
+        resp = meals.create_meal_with_metadata(
+            user_id, "web_upload", metadata={}, content=_real_jpeg_bytes(),
+            content_type="image/jpeg", filename="test.jpg")
+        return resp, meals.get_meal_for_user(user_id, resp.meal_id)
+
+    def test_saved_estimate_reads_back_the_same_in_list_and_detail(self, monkeypatch, committed_user_id):
+        _, detail = self._scan(monkeypatch, committed_user_id, {"foods": [RICE, {"match_status": "no_match"}]})
+        assert detail.nutrition.status == "partial"
+        assert detail.nutrition.total.kcal.likely == 195
+        assert detail.nutrition.excluded == ["egusi soup"]
+        [listed] = meals.list_meals_for_user(committed_user_id)
+        assert listed.nutrition == detail.nutrition
+
+    def test_failed_estimate_keeps_the_meal_and_its_foods(self, monkeypatch, cur, committed_user_id):
+        failed = {"analysis_error": "upstream_error", "foods": [{"match_status": "unavailable"}] * 2}
+        resp, detail = self._scan(monkeypatch, committed_user_id, failed)
+        assert resp.status == "completed"
+        assert detail.food_labels == ["white rice", "egusi soup"]
+        assert detail.nutrition.status == "unavailable" and detail.nutrition.total is None
+        cur.execute("SELECT status FROM analysis_runs WHERE meal_id = %s", (resp.meal_id,))
+        assert cur.fetchone()["status"] == "degraded"
+
+    def test_search_cache_round_trip(self, app_db):
+        from repositories import usda_cache
+        from repositories.base import tx
+
+        with tx() as cur:
+            usda_cache.save_many(cur, {"rice": [{"fdc_id": 1}], "egusi": []})
+            usda_cache.save_many(cur, {"rice": [{"fdc_id": 2}]})
+            cur.execute("UPDATE usda_search_cache SET fetched_at = NOW() - INTERVAL '31 days' WHERE query = 'egusi'")
+            assert usda_cache.get_many(cur, ["rice", "egusi", "beans"], fresh_days=30) == {
+                "rice": {"foods": [{"fdc_id": 2}], "fresh": True}, "egusi": {"foods": [], "fresh": False}}
+            cur.execute("DELETE FROM usda_search_cache")
+
+
 class TestDegradedAnalysis:
     def test_vision_failure_still_produces_a_stored_meal(self, monkeypatch, cur, committed_user_id):
         """Fails open at the storage gate; fails closed at the nutrition gate.

@@ -1,7 +1,7 @@
 export function Trends() {
-  return <section className="preview-page preview-page--trends">
+  return <section className="app-page app-page--trends">
     <div className="trends-page-intro">
-      <header className="preview-page-intro"><span className="preview-page-intro__eyebrow">Trends</span><h1>Patterns, without the pressure.</h1><p>A calmer way to notice what you return to—when there is enough of your own meal history to make it useful.</p></header>
+      <header className="app-page-intro"><span className="app-page-intro__eyebrow">Trends</span><h1>Patterns, without the pressure.</h1><p>A calmer way to notice what you return to—when there is enough of your own meal history to make it useful.</p></header>
       <span className="coming-soon-pill">Coming soon</span>
     </div>
     <section className="trends-feature-card">

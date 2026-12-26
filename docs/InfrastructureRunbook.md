@@ -31,7 +31,7 @@ GitHub (source + Actions CI/CD) ──▶ GHCR (private container images) ──
 
 ## 2. Complete Service & Configuration Inventory
 
-Every item below was verified against `.github/workflows/deploy.yml`,
+Every item below was verified against `.github/workflows/prod.yaml`,
 `deploy/docker-compose.prod.yml`, `deploy/remote-deploy.sh`,
 `deploy/nginx.conf`, `deploy/README.md`, `.env.example`, and `app/`.
 
@@ -39,7 +39,7 @@ Every item below was verified against `.github/workflows/deploy.yml`,
 
 | Item | Required Setup | Where Referenced |
 |---|---|---|
-| Domain | `useplatter.ca` | `docs/Architecture.md`, `.github/workflows/deploy.yml` |
+| Domain | `useplatter.ca` | `docs/Architecture.md`, `.github/workflows/prod.yaml` |
 | Nameservers | Pointed to Cloudflare's assigned authoritative nameservers | `docs/Architecture.md` |
 | Email / contact | Waitlist `mailto:` uses `hello@useplatter.ca` (requires email routing/MX if receiving replies) | `frontend/src/PublicAccessGate.tsx` |
 
@@ -92,10 +92,10 @@ Every item below was verified against `.github/workflows/deploy.yml`,
 | Item | Required Setup | Where Referenced |
 |---|---|---|
 | OS & runtime | Linux VM with Docker Engine + Docker Compose v2 plugin (`docker compose`) | `deploy/README.md`, `deploy/remote-deploy.sh` |
-| App directory | `/opt/platter` (or `DEPLOY_PATH` in workflow) containing `/opt/platter/.env` and `/opt/platter/deploy/` | `.github/workflows/deploy.yml`, `deploy/README.md` |
+| App directory | `/opt/platter` (or `DEPLOY_PATH` in workflow) containing `/opt/platter/.env` and `/opt/platter/deploy/` | `.github/workflows/prod.yaml`, `deploy/README.md` |
 | Host-only `.env` | `/opt/platter/.env`, permissions `0600`, owned by deploy user, outside Git | `deploy/README.md` |
 | GHCR auth on VPS | `docker login ghcr.io` using a GitHub user/PAT with `read:packages` | `deploy/README.md` |
-| SSH access for CI | Deploy user (`DEPLOY_USER`) with public key matching GitHub secret `DEPLOY_SSH_KEY` | `.github/workflows/deploy.yml` |
+| SSH access for CI | Deploy user (`DEPLOY_USER`) with public key matching GitHub secret `DEPLOY_SSH_KEY` | `.github/workflows/prod.yaml` |
 | Firewall (UFW) | Allow SSH only; keep `80`, `443`, `8000` closed publicly (Tunnel connects outbound) | `docs/Architecture.md`, `docs/LOOK_INTO.md` |
 | Legacy cleanup | No `/opt/platter/docker-compose.yml` at root (`remote-deploy.sh` deletes it) | `deploy/remote-deploy.sh` |
 
@@ -105,12 +105,12 @@ Every item below was verified against `.github/workflows/deploy.yml`,
 
 | Item | Required Setup | Where Referenced |
 |---|---|---|
-| Trigger | Push to `main` runs `.github/workflows/deploy.yml` | `.github/workflows/deploy.yml` |
-| Built images | `ghcr.io/<owner>/platter-backend:<git_sha>` and `ghcr.io/<owner>/platter-frontend:<git_sha>` | `.github/workflows/deploy.yml` |
-| Frontend build args | `VITE_API_URL=` (empty), `VITE_PUBLIC_ACCESS_GATE=false`, `BUILD_SHA=<git_sha>` | `.github/workflows/deploy.yml`, `frontend/Dockerfile` |
-| GitHub repo secrets | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` | `.github/workflows/deploy.yml`, `deploy/README.md` |
-| GitHub permissions | `contents: read`, `packages: write` (uses `GITHUB_TOKEN`) | `.github/workflows/deploy.yml` |
-| Deploy verification | Polls `https://useplatter.ca/build.json` for `{"git_sha":"<git_sha>"}` | `.github/workflows/deploy.yml`, `deploy/nginx.conf` |
+| Trigger | Push to `main` runs `.github/workflows/prod.yaml` | `.github/workflows/prod.yaml` |
+| Built images | `ghcr.io/<owner>/platter-backend:<git_sha>` and `ghcr.io/<owner>/platter-frontend:<git_sha>` | `.github/workflows/prod.yaml` |
+| Frontend build args | `VITE_API_URL=` (empty), `VITE_PUBLIC_ACCESS_GATE=false`, `BUILD_SHA=<git_sha>` | `.github/workflows/prod.yaml`, `frontend/Dockerfile` |
+| GitHub repo secrets | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` | `.github/workflows/prod.yaml`, `deploy/README.md` |
+| GitHub permissions | `contents: read`, `packages: write` (uses `GITHUB_TOKEN`) | `.github/workflows/prod.yaml` |
+| Deploy verification | Polls `https://useplatter.ca/build.json` for `{"git_sha":"<git_sha>"}` | `.github/workflows/prod.yaml`, `deploy/nginx.conf` |
 
 ---
 
@@ -185,7 +185,7 @@ CLOUDFLARED_CPU_LIMIT=0.25
 
 1. - `DEPLOY_KNOWN_HOSTS` = output of `ssh-keyscan -H <new-host>`
    - `DEPLOY_USER` / `DEPLOY_SSH_KEY` (if rotated)
-2. Push to `main` or re-run `.github/workflows/deploy.yml` in GitHub Actions. CI copies `deploy/*`, pulls images from GHCR, runs `migrate.py`, starts `cloudflared` + `frontend` + `backend`, and verifies `https://useplatter.ca/build.json`.
+2. Push to `main` or re-run `.github/workflows/prod.yaml` in GitHub Actions. CI copies `deploy/*`, pulls images from GHCR, runs `migrate.py`, starts `cloudflared` + `frontend` + `backend`, and verifies `https://useplatter.ca/build.json`.
 
 ---
 
@@ -204,7 +204,7 @@ CLOUDFLARED_CPU_LIMIT=0.25
 
 1. Provision a new Postgres instance (new Neon project, Supabase, RDS, or self-hosted Postgres).
 2. If you have a `pg_dump` backup, restore it with `pg_restore` / `psql` (this preserves users, meals, `meal_id` sequence, and `meal_images.object_key` mappings).
-3. If starting an empty database, run `python migrate.py` from `backend`—**and purge the old R2** `users/` **prefix first** (otherwise new `meal_id`s starting at `1` will collide with old R2 objects; see `app/scripts/reset_dev_db.py`).
+3. If starting an empty database, run `python migrate.py` from `app`—**and purge the old R2** `users/` **prefix first** (otherwise new `meal_id`s starting at `1` will collide with old R2 objects; see `app/scripts/reset_dev_db.py`).
 4. Update `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in `/opt/platter/.env` on the VPS and restart:
    ```bash
    docker compose --project-name platter --env-file /opt/platter/.env -f /opt/platter/deploy/docker-compose.prod.yml up -d --force-recreate backend

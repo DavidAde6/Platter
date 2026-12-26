@@ -31,8 +31,7 @@ Scan and Logs show calories and macros with a range. See `app/nutrition.py` and
 [`M2.md`](M2.md).
 
 Production deployment is the Cloudflare Tunnel + single-VM Docker Compose
-topology in [`Architecture.md`](Architecture.md). Older Kubernetes references
-in this guide are historical and should not be used for deployment work.
+topology in [`Architecture.md`](Architecture.md).
 
 ## What works today
 
@@ -86,7 +85,7 @@ Backend (FastAPI)
   meal_foods
 ```
 
-**Deployment:** Docker Compose runs backend (`:8000`) and frontend (`:8080`). Production also uses Kubernetes manifests under `k8s/`; removing them is tracked in `PLANS.txt` (Phase 4).
+**Deployment:** Docker Compose runs backend (`:8000`) and frontend (`:8080`). Production runs the same two services plus a Cloudflare Tunnel on one VM; see [`deploy/README.md`](../deploy/README.md).
 
 **Design choices:**
 
@@ -444,7 +443,7 @@ Replaces **both** `image_qualities` and `meal_food_analysis`. The quality gate i
 - `analysis_runs` is one row per pipeline invocation (`trigger IN ('upload', 'reanalysis')`, `status IN ('running', 'succeeded', 'degraded', 'failed')`). Re-analysis is a new run, never an overwrite.
 - `analysis_artifacts` is one row per `(run, stage)`: `payload` JSONB, `status IN ('ok', 'error', 'skipped')`, plus provenance columns nothing recorded before — `model_id`, `prompt_version`, `config_hash`, `latency_ms`.
 
-`latency_ms` is the number that decides the sync-to-async switch documented in `PLANS.txt`; it's now measured from the first upload rather than something to reconstruct after the fact.
+`latency_ms` is the number that decides the sync-to-async switch documented in [`PLANS.txt`](archive/PLANS.txt); it's now measured from the first upload rather than something to reconstruct after the fact.
 
 ### `meal_gate_verdicts`
 
@@ -612,7 +611,7 @@ CORS allows `localhost:5173`, `localhost:8080`, and `useplatter.ca`.
 
 These are design notes from earlier docs and code comments — **not implemented**.
 
-**`PLANS.txt` at the repo root is the phased build plan** and supersedes this section where they disagree. `docs/AnalysisPipeline.md` holds the detailed design for the analysis stages. `docs/Vision.md` is the product north star and does not change what is implemented here.
+[`M2.md`](M2.md) is the active plan. The original phased build plan is archived in [`PLANS.txt`](archive/PLANS.txt). `docs/AnalysisPipeline.md` holds the detailed design for the analysis stages. `docs/Vision.md` is the product north star and does not change what is implemented here.
 
 ### Near term
 
@@ -649,9 +648,8 @@ Structured regional output per food item:
 
 | Item | Notes |
 |------|-------|
-| Async analysis | Today the client waits for Claude. Deliberately deferred — see the sync/async decision and its switch triggers in `PLANS.txt`. `analysis_artifacts.latency_ms` now measures the number that would trigger the switch. |
+| Async analysis | Today the client waits for Claude. Deliberately deferred — see the sync/async decision and its switch triggers in [`PLANS.txt`](archive/PLANS.txt). `analysis_artifacts.latency_ms` now measures the number that would trigger the switch. |
 | Geocoding | GPS coordinates are persisted inside `meal_image_exif.exif`; reverse geocoding into a city/country is not wired |
-| K8S removal | `k8s/` and `cluster.yml` still present; migration to a simpler deploy is Phase 4 |
 | Multiple upload sources | Only `"web_upload"` exists in `meal_sources`; mobile/camera API sources not built |
 
 ### Extending the graph and the analysis model

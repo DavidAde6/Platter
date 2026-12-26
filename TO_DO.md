@@ -39,5 +39,9 @@ checklist.
 - [ ] Refit the multiplier on more weighed foods, including our own meals.
 - [ ] Pass held-out per-food matching and portion evaluation gates.
 
+## Public launch
+
+- [ ] Decide on a catch phrase.
+
 See [`docs/README.md`](docs/README.md) for which project documents are current
 and which are historical references.

@@ -26,18 +26,18 @@ export function Signup() {
     }
   }
 
-  return <section className="preview-auth-page preview-page">
-    <div className="preview-auth-page__intro"><header className="preview-page-intro"><h1>Make room for what nourishes you.</h1></header></div>
-    <div className="preview-auth-card">
-      <div className="preview-disclosure">Join Platter</div>
-      <form className="preview-form" onSubmit={handleSubmit}>
+  return <section className="app-auth-page app-page">
+    <div className="app-auth-page__intro"><header className="app-page-intro"><h1>Make room for what nourishes you.</h1></header></div>
+    <div className="app-auth-card">
+      <div className="app-disclosure">Join Platter</div>
+      <form className="app-form" onSubmit={handleSubmit}>
         <label>What should we call you?<input type="text" placeholder="Your name" autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} /></label>
         <label>Email <span><Mail aria-hidden="true" /><input type="email" placeholder="you@example.com" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></span></label>
         <label>Create a password<input type="password" placeholder="At least 8 characters" autoComplete="new-password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
         {error && <p className="auth-error">{error}</p>}
-        <button type="submit" className="preview-button preview-form__submit" disabled={submitting}>{submitting ? 'Creating account…' : <>Create account <ArrowRight aria-hidden="true" /></>}</button>
+        <button type="submit" className="app-button app-form__submit" disabled={submitting}>{submitting ? 'Creating account…' : <>Create account <ArrowRight aria-hidden="true" /></>}</button>
       </form>
-      <p className="preview-auth-card__footer">Already have an account? <Link to="/login">Sign in</Link></p>
+      <p className="app-auth-card__footer">Already have an account? <Link to="/login">Sign in</Link></p>
     </div>
   </section>
 }

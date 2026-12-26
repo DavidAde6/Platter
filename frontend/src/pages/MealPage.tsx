@@ -30,15 +30,15 @@ export function MealPage() {
   const processing = meal?.status === 'processing'
   const error = validId ? current?.error : 'We couldn’t find that meal. It may have been removed, or the link may be wrong.'
   const reload = () => setAttempt((count) => count + 1)
-  const scanAgain = <Link to="/scan" className="preview-button"><Camera aria-hidden="true" />{problem || !meal?.nutrition?.total ? 'Scan again' : 'Scan another meal'}</Link>
+  const scanAgain = <Link to="/scan" className="app-button"><Camera aria-hidden="true" />{problem || !meal?.nutrition?.total ? 'Scan again' : 'Scan another meal'}</Link>
   const photo = meal && <MealImage path={meal.image_url ?? meal.thumbnail_url} alt={mealTitle(meal)} className="meal-result__image" placeholderClassName="meal-result__placeholder" />
 
-  return <section className="preview-page meal-page">
+  return <section className="app-page meal-page">
     <Link to="/log" className="meal-page__back"><ArrowLeft aria-hidden="true" />Back to Logs</Link>
-    {!meal && !error && <p className="preview-status-message" role="status">Loading your meal…</p>}
+    {!meal && !error && <p className="app-status-message" role="status">Loading your meal…</p>}
     {error && <div className="meal-page__problem" role="alert">
-      <p className="preview-status-message preview-status-message--error">{error}</p>
-      {validId && <button type="button" className="preview-button" onClick={reload}><RefreshCw aria-hidden="true" />Try again</button>}
+      <p className="app-status-message app-status-message--error">{error}</p>
+      {validId && <button type="button" className="app-button" onClick={reload}><RefreshCw aria-hidden="true" />Try again</button>}
     </div>}
     {meal && !problem && <MealResult meal={meal} eyebrow={mealDate(meal.created_at)} photo={photo} actions={scanAgain} />}
     {meal && problem && <article className="meal-result" aria-labelledby="meal-result-title">
@@ -48,7 +48,7 @@ export function MealPage() {
         <h1 id="meal-result-title">{processing ? 'New scan' : 'This one didn’t work out.'}</h1>
         <p className="meal-result__notice"><CircleHelp aria-hidden="true" /><span>{problem}</span></p>
         <div className="meal-result__actions">
-          {processing && <button type="button" className="preview-button preview-button--quiet" onClick={reload}><RefreshCw aria-hidden="true" />Check again</button>}
+          {processing && <button type="button" className="app-button app-button--quiet" onClick={reload}><RefreshCw aria-hidden="true" />Check again</button>}
           {scanAgain}
         </div>
       </div>

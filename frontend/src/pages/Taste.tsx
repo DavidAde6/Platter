@@ -1,9 +1,9 @@
 import { Sparkles } from 'lucide-react'
 
 export function Taste() {
-  return <section className="preview-page preview-page--preferences">
+  return <section className="app-page app-page--preferences">
     <div className="preferences-header">
-      <header className="preview-page-intro"><span className="preview-page-intro__eyebrow">Your preferences</span><h1>What sounds good right now?</h1><p>Start with a craving, a feeling, or whatever is on your mind.</p></header>
+      <header className="app-page-intro"><span className="app-page-intro__eyebrow">Your preferences</span><h1>What sounds good right now?</h1><p>Start with a craving, a feeling, or whatever is on your mind.</p></header>
     </div>
     <section className="empty-product-state" aria-labelledby="taste-empty-title">
       <Sparkles aria-hidden="true" />

@@ -57,30 +57,30 @@ export function Log() {
   const ready = !loading && !error
   const filtering = onlyIdentified || query.trim() !== ''
 
-  return <section className="preview-page preview-page--log">
+  return <section className="app-page app-page--log">
     <header className="log-page-header">
-      <div className="preview-page-intro"><span className="preview-page-intro__eyebrow">Your meals</span><h1>A little look back.</h1><p>Every meal you scan is saved here. Open one to see its calories, macros and foods.</p></div>
+      <div className="app-page-intro"><span className="app-page-intro__eyebrow">Your meals</span><h1>A little look back.</h1><p>Every meal you scan is saved here. Open one to see its calories, macros and foods.</p></div>
       {ready && meals.length > 0 && <div className="log-page-actions" role="group" aria-label="Meal log options">
         <label className="meal-log-search"><Search aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search meals" aria-label="Search meals" /></label>
         <button type="button" className={`log-filter-button${onlyIdentified ? ' is-active' : ''}`} aria-pressed={onlyIdentified} onClick={() => setOnlyIdentified((current) => !current)}>Hide failed scans</button>
       </div>}
     </header>
-    {loading && <p className="preview-status-message" role="status">Loading your meals…</p>}
+    {loading && <p className="app-status-message" role="status">Loading your meals…</p>}
     {error && <div className="meal-page__problem" role="alert">
-      <p className="preview-status-message preview-status-message--error">{error}</p>
-      <button type="button" className="preview-button" onClick={retry}><RefreshCw aria-hidden="true" />Try again</button>
+      <p className="app-status-message app-status-message--error">{error}</p>
+      <button type="button" className="app-button" onClick={retry}><RefreshCw aria-hidden="true" />Try again</button>
     </div>}
     {ready && meals.length === 0 && <div className="meal-page__problem">
-      <p className="preview-status-message">No meals yet. Scan your first one and it will be saved here.</p>
-      <Link to="/scan" className="preview-button"><Camera aria-hidden="true" />Scan a meal</Link>
+      <p className="app-status-message">No meals yet. Scan your first one and it will be saved here.</p>
+      <Link to="/scan" className="app-button"><Camera aria-hidden="true" />Scan a meal</Link>
     </div>}
-    {ready && filtering && visibleMeals.length > 0 && <p className="preview-status-message" role="status">Showing {visibleMeals.length} of {meals.length} meals</p>}
+    {ready && filtering && visibleMeals.length > 0 && <p className="app-status-message" role="status">Showing {visibleMeals.length} of {meals.length} meals</p>}
     {ready && visibleMeals.length > 0 && <section className="meal-log-list" aria-label="Meal log">
       {visibleMeals.map((meal) => <MealCard meal={meal} key={meal.id} />)}
     </section>}
     {ready && meals.length > 0 && visibleMeals.length === 0 && <div className="meal-page__problem">
-      <p className="preview-status-message" role="status">{query.trim() ? `No meals match “${query.trim()}”.` : 'None of your scans have named foods yet.'}</p>
-      <button type="button" className="preview-button preview-button--quiet" onClick={showAll}>Show all meals</button>
+      <p className="app-status-message" role="status">{query.trim() ? `No meals match “${query.trim()}”.` : 'None of your scans have named foods yet.'}</p>
+      <button type="button" className="app-button app-button--quiet" onClick={showAll}>Show all meals</button>
     </div>}
     {ready && meals.length > 0 && !filtering && <aside className="log-page-note"><Sparkles aria-hidden="true" /><p>Over time, your log can make it easier to return to meals that felt just right.</p></aside>}
   </section>

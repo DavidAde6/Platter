@@ -458,7 +458,7 @@ When confidence is `low`, downstream should present ranges and invite user corre
 
 Same pattern as the quality node:
 
-- Model: start with `claude-opus-4-8` for accuracy during development; consider `claude-sonnet-4` for cost/latency once prompts stabilize.
+- Model: `claude-haiku-5-5` today (`VISIBLE_FOODS_MODEL` in `app/graph/nodes.py`).
 - Output: JSON Schema via `output_config.format` (see `DETECTED_ISSUES_SCHEMA` as reference).
 - Input: preprocessed JPEG + `quality_context` text block.
 
@@ -484,7 +484,7 @@ Coordinates must stay in preprocessed image space so bboxes align with the same 
 
 ### Quality — consider model tiering
 
-Today quality uses Opus. Production optimization:
+Today quality and food ID both use Haiku. Options if accuracy needs it:
 
 - **Gate** — faster/cheaper model (Sonnet or Haiku) for accept/reject only.
 - **Food ID** — stronger model only on accepted meals.
@@ -591,7 +591,7 @@ Ordered steps for wiring this into the existing codebase:
 - [ ] Implement `segmentation_node` (VLM bbox V1, or external seg API)
 - [ ] Implement `fusion_node` with label matching and confidence heuristics
 - [ ] Extend `app/graph/state.py` and `app/graph/builder.py` with conditional routing and parallel edges
-- [x] Decide sync vs async orchestration in `app/meals.py` — **sync for now**; switch triggers documented in `PLANS.txt`
+- [x] Decide sync vs async orchestration in `app/meals.py` — **sync for now**; switch triggers documented in [`PLANS.txt`](archive/PLANS.txt)
 - [x] Add storage for `visible_foods`, `segmentation`, `fused_analysis` — `meal_food_analysis` table (migration 0002)
 - [ ] Update `docs/Guide.md` when stages ship (status table + lifecycle section)
 - [ ] Add portion sizing and USDA lookup as downstream consumers of `fused_analysis`
@@ -613,4 +613,4 @@ Ordered steps for wiring this into the existing codebase:
 | `app/migrations/*.sql` | All DDL: `analysis_runs`, `analysis_artifacts`, `meal_gate_verdicts`, `meal_foods` replace `image_qualities` and `meal_food_analysis` |
 | `app/migrate.py` | Migration runner |
 | `docs/Guide.md` | Implemented behavior (source of truth for today) |
-| `PLANS.txt` | Phased build order and the sync/async decision |
+| `docs/archive/PLANS.txt` | Phased build order and the sync/async decision |

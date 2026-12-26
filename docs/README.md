@@ -31,7 +31,7 @@ for context; they are not active implementation checklists.
   implemented M1 pipeline; use `Guide.md` for current behavior and `M2.md` for
   active M2 decisions.
 - [`archive/`](archive/) — superseded planning snapshots retained for history.
-- Root [`PLANS.txt`](../PLANS.txt) — legacy phase plan; not the active task
+- [`archive/PLANS.txt`](archive/PLANS.txt) — legacy phase plan; not the active task
   list.
 
 The root [`TO_DO.md`](../TO_DO.md) is a short pointer to the active M2 plan,

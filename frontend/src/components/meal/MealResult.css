@@ -1,4 +1,4 @@
-/* Uses the colours set on .preview-shell. */
+/* Uses the colours set on .app-shell. */
 .meal-result { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 44px; }
 .meal-result__photo { position: relative; min-width: 0; }
 .meal-result__image, .meal-result__placeholder { display: block; width: 100%; height: 430px; border: 1px solid rgba(31, 27, 23, .12); border-radius: 30px; object-fit: cover; box-shadow: 0 24px 55px rgba(75, 51, 31, .16); }

@@ -47,7 +47,7 @@ export function Scan() {
     }
   }
 
-  return <section className="preview-page preview-page--scan">
+  return <section className="app-page app-page--scan">
     <ScanExperience
       phase={phase}
       imageUrl={imageUrl}
@@ -57,8 +57,8 @@ export function Scan() {
       onRetry={reset}
       actions={<>
         <p className="meal-result__saved" role="status"><Check aria-hidden="true" />Saved to your Logs</p>
-        <button type="button" className="preview-button" onClick={reset}><Camera aria-hidden="true" />Scan another meal</button>
-        <Link to="/log" className="preview-button preview-button--quiet">View in Logs</Link>
+        <button type="button" className="app-button" onClick={reset}><Camera aria-hidden="true" />Scan another meal</button>
+        <Link to="/log" className="app-button app-button--quiet">View in Logs</Link>
       </>}
     />
   </section>

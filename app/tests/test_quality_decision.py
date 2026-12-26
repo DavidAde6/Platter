@@ -162,6 +162,28 @@ def test_rejecting_actions_are_rejected(action):
     assert decision.recommended_action == action
 
 
+def _signal(value=True, severity="high"):
+    return {"value": value, "confidence": 0.9, "severity": severity}
+
+
+def test_vision_rejection_names_the_worst_problems_first():
+    payload = vision(action="request_retake")
+    payload["visibility"] = {"cropped_food": _signal(severity="medium")}
+    payload["geometry"] = {"bad_angle": _signal(severity="high")}
+    payload["occlusion"] = {"food_overlap_level": _signal("low", "high"), "sauce_hiding_food": _signal(False)}
+    message = evaluate_quality({"technical": technical(), "vision": payload}).message
+    assert message.index("angle") < message.index("cut off")
+    assert "hidden" not in message and "Sauce" not in message
+    assert _LOW_QUALITY_MESSAGE not in message
+
+
+def test_dark_photo_is_not_told_about_lighting_twice():
+    message = evaluate_quality(
+        {"technical": technical(underexposure=True, brightness=True), "vision": vision()}
+    ).message
+    assert message == _TECHNICAL_MESSAGES["underexposure"]
+
+
 def test_technical_and_vision_failures_both_surface():
     decision = evaluate_quality(
         {"technical": technical(blur=True), "vision": vision(action="request_retake")}

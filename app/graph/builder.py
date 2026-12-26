@@ -76,11 +76,14 @@ def run_image_quality_graph(content: bytes) -> dict[str, Any]:
     return result.get("detected_issues", {"analysis_error": "no_result"})
 
 
-def build_quality_context(technical: dict[str, Any], vision: dict[str, Any]) -> dict[str, Any]:
-    """Distil only limitations relevant to visible-food identification.
+def build_quality_context(vision: dict[str, Any]) -> dict[str, Any]:
+    """Distil the photo limitations later stages need.
 
-    The gate's food detection fields intentionally never appear: they decided
-    routing, and are not evidence for a particular food label.
+    Each signal keeps its value, confidence and severity (portion_difficulty
+    has reasons instead of severity). The gate's food detection fields never
+    appear: they decided routing, and are not evidence for a food label.
+    OpenCV checks are absent because any tripped check rejects the photo
+    before this runs.
     """
     context: dict[str, Any] = {}
     paths = {
@@ -93,20 +96,18 @@ def build_quality_context(technical: dict[str, Any], vision: dict[str, Any]) -> 
         "portion_difficulty": ("portion_estimation", "portion_difficulty"),
     }
     for name, (section, key) in paths.items():
-        value = vision.get(section, {}).get(key) if isinstance(vision, dict) else None
-        if isinstance(value, dict) and "value" in value:
-            context[name] = value["value"]
+        signal = vision.get(section, {}).get(key) if isinstance(vision, dict) else None
+        if isinstance(signal, dict) and "value" in signal:
+            context[name] = dict(signal)
     action = vision.get("recommended_action") if isinstance(vision, dict) else None
     if action:
         context["recommended_action"] = action
-    # Technical checks only constrain the visual call when they actually
-    # tripped. Keep payload names and values for operator traceability.
-    checks = technical.get("checks", technical) if isinstance(technical, dict) else {}
-    if isinstance(checks, dict):
-        tripped = {key: value for key, value in checks.items() if isinstance(value, dict) and value.get("issue") is True}
-        if tripped:
-            context["technical_caveats"] = tripped
     return context
+
+
+def food_identification_context(context: dict[str, Any]) -> dict[str, Any]:
+    """What M1 sees. Portion difficulty is stored for M2; M1 only names foods."""
+    return {key: value for key, value in context.items() if key != "portion_difficulty"}
 
 
 def run_meal_analysis_graph(content: bytes, technical_quality: dict[str, Any]) -> dict[str, Any]:
@@ -121,6 +122,6 @@ def run_meal_analysis_graph(content: bytes, technical_quality: dict[str, Any]) -
     decision = evaluate_quality({"technical": technical_quality, "vision": vision})
     if not decision.accepted:
         return {"vision_quality": vision, "visible_foods": {"reason": "photo_rejected"}, "quality_context": None}
-    context = build_quality_context(technical_quality, vision)
-    visible = visual_understanding_node({"image_b64": image_b64, "media_type": "image/jpeg", "quality_context": context}).get("visible_foods", {"analysis_error": "no_result"})
+    context = build_quality_context(vision)
+    visible = visual_understanding_node({"image_b64": image_b64, "media_type": "image/jpeg", "quality_context": food_identification_context(context)}).get("visible_foods", {"analysis_error": "no_result"})
     return {"vision_quality": vision, "visible_foods": visible, "quality_context": context}

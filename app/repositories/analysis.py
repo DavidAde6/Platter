@@ -147,8 +147,8 @@ def replace_foods(
     authoritative, and this is rebuildable from it. Replace-not-append so
     re-projecting an existing run is idempotent.
 
-    Each item takes ``label`` plus optional ``confidence``, ``possible_types``
-    and ``possible_preparations``. Ordinal comes from list position, which is
+    Each item takes ``label`` plus optional ``confidence``, ``count``,
+    ``possible_types`` and ``possible_preparations``. Ordinal comes from list position, which is
     what keeps display order stable.
     """
     cur.execute("DELETE FROM meal_foods WHERE run_id = %s", (run_id,))
@@ -163,6 +163,7 @@ def replace_foods(
             food["label"],
             list(food.get("possible_types") or []),
             list(food.get("possible_preparations") or []),
+            food.get("count"),
             food.get("confidence"),
         )
         for ordinal, food in enumerate(foods)
@@ -171,9 +172,9 @@ def replace_foods(
         """
         INSERT INTO meal_foods (
             run_id, meal_id, ordinal, label,
-            possible_types, possible_preparations, confidence
+            possible_types, possible_preparations, item_count, confidence
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
         """,
         rows,
     )

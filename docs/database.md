@@ -151,6 +151,10 @@ One row per (run, stage). Partial failures are persisted, not swallowed.
 | UNIQUE | `(run_id, stage)` | One artifact per stage per run |
 | FK | `(run_id, meal_id)` | Composite FK to `analysis_runs` |
 
+AI stages also save `payload.usage` (`model`, `input_tokens`, `output_tokens`,
+`cost_usd`), including when the reply was unusable. `python scripts/ai_usage.py`,
+run from `app/`, totals it per day and stage.
+
 ### `meal_gate_verdicts`
 The quality gate decision, promoted from JSONB to a typed table. One row per run.
 
@@ -185,11 +189,12 @@ Identified foods from the meal's latest run. A derived projection (rebuilding fr
 | `run_id` | BIGINT FK | References `analysis_runs` |
 | `meal_id` | BIGINT | Denormalized; composite FK to `analysis_runs` |
 | `ordinal` | INTEGER | Position in model output; stable sort order |
-| `label` | TEXT | Food category (e.g., 'chicken breast') |
+| `label` | TEXT | Most specific supported food name (e.g., 'jollof rice') |
 | `label_norm` | TEXT GENERATED | Lowercase, trimmed; used for USDA matching |
 | `confidence` | REAL | Per-item confidence, 0–1 |
-| `possible_types` | TEXT[] | Ambiguous types (e.g., ["raw", "cooked"]) |
-| `possible_preparations` | TEXT[] | Ambiguous preparations |
+| `possible_types` | TEXT[] | Other plausible foods (e.g., ["fried rice"]) |
+| `possible_preparations` | TEXT[] | Visible cooking methods |
+| `item_count` | INTEGER | Separate pieces or servings in view (2 eggs, 2 mounds of rice); NULL if not countable. Not a portion size |
 | UNIQUE | `(run_id, ordinal)` | One food per position per run |
 | FK | `(run_id, meal_id)` | Composite FK to `analysis_runs` |
 

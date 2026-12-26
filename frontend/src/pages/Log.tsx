@@ -18,8 +18,7 @@ function MealImage({ meal }: { meal: MealLogItem }) {
 
 function mealDescription(meal: MealLogItem) {
   if (meal.foodAnalysisStatus === 'available') return meal.foodLabels.join(', ')
-  if (meal.foodAnalysisStatus === 'unavailable') return 'Food labels unavailable for this photo.'
-  return `Status: ${meal.status}`
+  return meal.problem ?? 'No foods were named in this photo.'
 }
 
 export function Log() {

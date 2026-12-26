@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
@@ -5,10 +7,13 @@ from pathlib import Path
 
 from auth import create_access_token, get_current_user_id
 from image_metadata import extract_image_metadata
+import user_messages
 from meals import (
+    AnalysisNotFinishedError,
     MealDetail,
     MealPublic,
     MealUploadResponse,
+    PhotoNotSavedError,
     create_meal_with_metadata,
     get_meal_for_user,
     get_meal_image_ref,
@@ -37,6 +42,8 @@ BASE_DIR = Path(__file__).resolve().parent
 # npm run dev
 
 load_dotenv(BASE_DIR.parent / ".env")
+
+logger = logging.getLogger("uvicorn.error")
 
 app = FastAPI()
 app.add_middleware(
@@ -175,22 +182,21 @@ async def upload_img(
     content = await image.read()
 
     if not content:
-        raise HTTPException(status_code=400, detail="Empty file")
+        raise HTTPException(status_code=400, detail=user_messages.EMPTY_FILE)
 
     if image.content_type not in ALLOWED_CONTENT_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported file type: {image.content_type}",
-        )
+        raise HTTPException(status_code=400, detail=user_messages.UNSUPPORTED_TYPE)
 
     if len(content) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(status_code=413, detail="File too large")
+        raise HTTPException(status_code=413, detail=user_messages.FILE_TOO_LARGE)
 
     try:
         metadata = extract_image_metadata(content, image)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        logger.warning("upload unreadable: %s", exc)
+        raise HTTPException(status_code=400, detail=user_messages.UNREADABLE_PHOTO) from exc
 
+    # The user gets a fixed message; the real cause goes to the server log.
     try:
         return create_meal_with_metadata(
             user_id,
@@ -200,7 +206,15 @@ async def upload_img(
             image.content_type or "application/octet-stream",
             image.filename,
         )
+    except PhotoNotSavedError as exc:
+        logger.exception("upload failed: photo not saved")
+        raise HTTPException(status_code=503, detail=user_messages.PHOTO_NOT_SAVED) from exc
+    except AnalysisNotFinishedError as exc:
+        logger.exception("upload failed: analysis not finished")
+        raise HTTPException(status_code=500, detail=user_messages.ANALYSIS_NOT_FINISHED) from exc
     except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        logger.exception("upload failed: not configured")
+        raise HTTPException(status_code=503, detail=user_messages.UPLOADS_UNAVAILABLE) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail="Failed to store meal upload") from exc
+        logger.exception("upload failed")
+        raise HTTPException(status_code=500, detail=user_messages.PHOTO_NOT_SAVED) from exc

@@ -41,6 +41,8 @@ export interface MealLogItem {
   status: string;
   foodLabels: string[];
   foodAnalysisStatus: "available" | "unavailable" | "not_applicable";
+  // What went wrong and what to do, for meals without foods.
+  problem: string | null;
 }
 
 export interface MealApiItem {
@@ -62,6 +64,8 @@ export interface MealFood {
   label: string;
   possible_types: string[];
   possible_preparations: string[];
+  // Separate pieces or servings in view, not a portion size. Null when not countable.
+  count: number | null;
   confidence: number | null;
 }
 
@@ -72,22 +76,72 @@ export interface MealDetail extends MealApiItem {
 // before but never read by any component. Re-add the one you need if a
 // future screen (e.g. a real rejection message) starts reading it.
 
+const SIGNED_OUT = "You've been signed out. Sign in again, then retry.";
+const UNREACHABLE = "We couldn't reach Platter. Check your internet connection and try again.";
+const TIMED_OUT = "Platter took too long to respond. Check your meal log in a minute, and scan again if the meal isn't there.";
+const OUR_PROBLEM = "Something went wrong on our side. Please try again in a few minutes.";
+const TOO_LARGE = "That photo is over 15 MB. Choose a smaller one, or take a screenshot of it and upload that.";
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+// Analysis runs inside the upload request, so an older meal without a result
+// is not going to get one.
+const ANALYSIS_WINDOW_MS = 5 * 60 * 1000;
+
+/** fetch(), but a network failure reads as something the user can act on. */
+async function apiFetch(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${getApiBaseUrl()}${path}`, init);
+  } catch {
+    throw new Error(UNREACHABLE);
+  }
+}
+
+function mealProblem(meal: MealApiItem): string | null {
+  if (meal.status === "rejected") {
+    return meal.rejection_reason ?? "This photo couldn't be saved. Please scan it again.";
+  }
+  if (meal.status === "processing") {
+    return Date.now() - new Date(meal.created_at).getTime() > ANALYSIS_WINDOW_MS
+      ? "We couldn't finish analyzing this photo. Please scan it again."
+      : "Still analyzing this photo. Check back in a minute.";
+  }
+  if (meal.food_analysis_status === "unavailable") {
+    return "We couldn't name the foods in this photo. Try scanning it again, or use a closer, well-lit photo.";
+  }
+  return null;
+}
+
+/**
+ * One short line under a food's name. The name is already the best answer, so
+ * an alternative appears only when M1 was unsure, and only the likeliest one.
+ */
+export function describeFood(food: MealFood): string {
+  const confidence = food.confidence ?? 0;
+  const [alternative] = food.possible_types;
+  const certainty = confidence >= 0.8 ? "likely"
+    : alternative ? `could also be ${alternative}`
+    : confidence >= 0.5 ? "possible" : "uncertain";
+  return food.count && food.count > 1 ? `${food.count} in view, ${certainty}` : certainty;
+}
+
 function authHeaders(): HeadersInit {
   const token = getStoredToken();
   if (!token) {
-    throw new Error("Not authenticated");
+    throw new Error(SIGNED_OUT);
   }
   return { Authorization: `Bearer ${token}` };
 }
 
 async function parseError(res: Response): Promise<string> {
+  if (res.status === 401) return SIGNED_OUT;
   try {
     const data = await res.json();
     if (typeof data.detail === "string") return data.detail;
   } catch {
-    // ignore
+    // Not our JSON: a proxy answered instead of the API.
   }
-  return `Request failed (${res.status})`;
+  if (res.status === 413) return TOO_LARGE;
+  if (res.status === 502 || res.status === 504 || res.status === 524) return TIMED_OUT;
+  return OUR_PROBLEM;
 }
 
 export function mealApiItemToLogItem(meal: MealApiItem): MealLogItem {
@@ -108,20 +162,24 @@ export function mealApiItemToLogItem(meal: MealApiItem): MealLogItem {
     status: meal.status,
     foodLabels: meal.food_labels,
     foodAnalysisStatus: meal.food_analysis_status,
+    problem: mealProblem(meal),
   };
 }
 
 export async function fetchMealDetail(mealId: number): Promise<MealDetail> {
-  const res = await fetch(`${getApiBaseUrl()}/api/meals/${mealId}`, { headers: authHeaders() });
+  const res = await apiFetch(`/api/meals/${mealId}`, { headers: authHeaders() });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();
 }
 
 export async function uploadMealImage(file: File): Promise<MealUploadResponse> {
+  // Checked here because the proxy drops oversized uploads without a message.
+  if (file.size > MAX_UPLOAD_BYTES) throw new Error(TOO_LARGE);
+
   const formData = new FormData();
   formData.append("image", file);
 
-  const res = await fetch(`${getApiBaseUrl()}/api/upload`, {
+  const res = await apiFetch("/api/upload", {
     method: "POST",
     headers: authHeaders(),
     body: formData,
@@ -143,7 +201,7 @@ export async function uploadMealImage(file: File): Promise<MealUploadResponse> {
  * (URL.revokeObjectURL) when done to avoid leaking memory.
  */
 export async function fetchMealImageObjectUrl(path: string): Promise<string> {
-  const res = await fetch(`${getApiBaseUrl()}${path}`, {
+  const res = await apiFetch(path, {
     headers: authHeaders(),
   });
 
@@ -156,7 +214,7 @@ export async function fetchMealImageObjectUrl(path: string): Promise<string> {
 }
 
 export async function fetchMealLog(): Promise<MealLogItem[]> {
-  const res = await fetch(`${getApiBaseUrl()}/api/meals`, {
+  const res = await apiFetch("/api/meals", {
     headers: authHeaders(),
   });
 

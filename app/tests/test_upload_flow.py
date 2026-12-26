@@ -163,6 +163,25 @@ class TestDegradedAnalysis:
         assert "connection reset" in row["error_code"]
 
 
+class TestFailureMessages:
+    def test_accepted_photo_without_foods_explains_why(self, monkeypatch, committed_user_id):
+        assert "our side" in _upload(monkeypatch, committed_user_id, DEGRADED_VISION).message
+        assert "which foods" in _upload(monkeypatch, committed_user_id, ACCEPTED_VISION).message
+
+    def test_analysis_crash_keeps_the_photo(self, monkeypatch, cur, committed_user_id):
+        def _boom(*_args, **_kwargs):
+            raise ValueError("no such column")
+
+        monkeypatch.setattr(meals.analysis_repo, "start_run", _boom)
+        with pytest.raises(meals.AnalysisNotFinishedError):
+            _upload(monkeypatch, committed_user_id, ACCEPTED_VISION)
+        cur.execute(
+            "SELECT lifecycle FROM meals WHERE user_id = %s ORDER BY meal_id DESC LIMIT 1",
+            (committed_user_id,),
+        )
+        assert cur.fetchone()["lifecycle"] == "stored"
+
+
 class TestStorageFailure:
     def test_r2_failure_leaves_a_recorded_failed_meal(self, monkeypatch, cur, committed_user_id):
         """The regression this redesign exists to prevent.

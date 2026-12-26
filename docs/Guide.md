@@ -192,7 +192,7 @@ Deterministic checks on a grayscale decode (PIL → numpy → OpenCV). Threshold
 
 | Check | Threshold | Stored signal |
 |-------|-----------|---------------|
-| Blur | Laplacian variance < 60 | `blur.issue` |
+| Blur | Laplacian variance < 60, measured at max 1568 px | `blur.issue` |
 | Brightness | Mean intensity < 35 or > 225 | `brightness.issue` |
 | Overexposure | >50% pixels ≥ 250 | `overexposure.issue` |
 | Underexposure | >50% pixels ≤ 5 | `underexposure.issue` |
@@ -210,7 +210,7 @@ Pipeline:
 
 1. Decode image (incl. HEIC via `pillow_heif`) → RGB → thumbnail to max 1568px edge → JPEG base64
 2. LangGraph `StateGraph` with a **single node** today: `image_quality`
-3. Model: **`claude-opus-4-8`** via `ANTHROPIC_API_KEY`, tagged with `PROMPT_VERSION` (`graph/nodes.py`)
+3. Model: **`claude-haiku-5-5`** (`QUALITY_MODEL`; food identification uses the same model, `VISIBLE_FOODS_MODEL`) via `ANTHROPIC_API_KEY`, tagged with `PROMPT_VERSION` (`graph/nodes.py`)
 4. Structured JSON output constrained by `DETECTED_ISSUES_SCHEMA`
 
 Vision output fields:
@@ -226,7 +226,7 @@ Vision output fields:
 
 `recommended_action` values: `accept` · `continue_with_high_confidence` · `continue_with_medium_confidence` · `request_retake` · `reject`
 
-Vision errors return `{ analysis_error: ... }` — never raises. `MODEL` and `PROMPT_VERSION` are recorded on the artifact regardless of outcome.
+Vision errors return `{ analysis_error: ... }` — never raises. `QUALITY_MODEL` and `PROMPT_VERSION` are recorded on the artifact regardless of outcome.
 
 ### Step 6 — Quality gating
 
@@ -349,8 +349,8 @@ Everything in `MealPublic` (the list-row shape), plus:
   "analysis_complete": true,
   "meal_time_source": "exif_local",
   "foods": [
-    { "label": "jollof rice", "possible_types": ["jollof rice", "fried rice"],
-      "possible_preparations": [], "confidence": 0.78 }
+    { "label": "jollof rice", "possible_types": ["fried rice"],
+      "possible_preparations": [], "count": null, "confidence": 0.78 }
   ]
 }
 ```
@@ -478,7 +478,7 @@ No API handler reads a table directly for a meal list or detail — only these v
 | `app/image_quality.py` | OpenCV technical checks, plus `analyzer_config_hash()` for provenance |
 | `app/quality_decision.py` | Accept/reject gating (`DECISION_RULES_VERSION`) |
 | `app/graph/builder.py` | LangGraph compile + `run_image_quality_graph()` (`PIPELINE_VERSION`) |
-| `app/graph/nodes.py` | `image_quality_node` — Claude API call (`MODEL`, `PROMPT_VERSION`) |
+| `app/graph/nodes.py` | `image_quality_node` — Claude API call (`QUALITY_MODEL`, `PROMPT_VERSION`) |
 | `app/graph/schema.py` | Structured output schema + system prompt |
 | `app/graph/state.py` | `ImageQualityState` TypedDict |
 | `app/auth.py` | JWT issue/verify |

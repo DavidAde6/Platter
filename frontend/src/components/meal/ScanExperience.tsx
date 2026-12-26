@@ -116,7 +116,7 @@ export function ScanExperience({
               <span className="scan-experience__soft-pill">In view</span>
             </div>
             <div className="scan-experience__food-grid">
-              {foods.map((food) => <div className="scan-experience__food" key={food.label}><Check aria-hidden="true" /><div><strong>{food.label}</strong><span>{food.detail}</span></div></div>)}
+              {foods.map((food, index) => <div className="scan-experience__food" key={`${food.label}-${index}`}><Check aria-hidden="true" /><div><strong>{food.label}</strong><span>{food.detail}</span></div></div>)}
             </div>
             <p className="scan-experience__uncertainty"><CircleHelp aria-hidden="true" />Dressings and portions can be hard to read from a photo, so we keep uncertainty visible.</p>
             {nutritionIsRenderable(nutrition) ? (
@@ -141,7 +141,7 @@ export function ScanExperience({
       {(phase === 'unavailable' || phase === 'rejected' || phase === 'error') && (
         <section className="scan-experience__recovery" aria-live="polite">
           <CircleHelp aria-hidden="true" />
-          <div><h2>{phase === 'rejected' ? 'Try a clearer meal photo.' : 'Try another photo.'}</h2><p>{errorMessage ?? (phase === 'unavailable' ? 'We saved the photo, but couldn’t confidently identify food in it.' : 'Make sure the meal is clearly visible and well lit.')}</p></div>
+          <div><h2>What happened</h2><p>{errorMessage ?? (phase === 'unavailable' ? 'We saved the photo, but couldn’t confidently identify food in it.' : 'Make sure the meal is clearly visible and well lit.')}</p></div>
           <button type="button" onClick={onRetry ?? openFilePicker}><RefreshCw aria-hidden="true" />Try another photo</button>
         </section>
       )}

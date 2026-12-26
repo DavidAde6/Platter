@@ -14,7 +14,7 @@ empty value makes the browser use relative `/api/...` URLs, so Nginx can proxy
 them at the single public origin.
 
 ```sh
-docker build --build-arg VITE_API_URL= --build-arg VITE_PUBLIC_ACCESS_GATE=true -t ghcr.io/ORG/platter-frontend:SHA frontend
+docker build --build-arg VITE_API_URL= --build-arg VITE_PUBLIC_ACCESS_GATE=false -t ghcr.io/ORG/platter-frontend:SHA frontend
 ```
 
 Set `BACKEND_IMAGE` and `FRONTEND_IMAGE` to the matching immutable commit-SHA
@@ -44,11 +44,14 @@ deployment. Configure these repository secrets:
 
 - `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, and `DEPLOY_KNOWN_HOSTS` for
   the deployment user's SSH connection.
+- `DEPLOY_SSH_KEY_PASSPHRASE` is optional. Set it when `DEPLOY_SSH_KEY` is
+  encrypted; the workflow loads the key into `ssh-agent` without removing its
+  passphrase.
 
 `DEPLOY_SSH_KEY` must contain the complete private key, including its
 `-----BEGIN ... PRIVATE KEY-----` and `-----END ... PRIVATE KEY-----` lines.
 Use a multiline GitHub secret; the workflow also converts literal `\n`
-sequences to line breaks and checks the key with `ssh-keygen` before deploying.
+sequences to line breaks and loads the key into `ssh-agent` before deploying.
 The matching public key must be present in the deployment user's
 `~/.ssh/authorized_keys` on the VPS.
 

@@ -13,6 +13,7 @@ from repositories import analysis as analysis_repo
 from repositories import images as images_repo
 from repositories import meals as meals_repo
 from repositories import users as users_repo
+from scripts.ai_usage import USAGE_SQL
 
 
 def _other_user(cur) -> int:
@@ -56,18 +57,26 @@ class TestFullRoundTrip:
         )
         n = analysis_repo.replace_foods(
             cur, run_id=run_id, meal_id=mid,
-            foods=[{"label": "rice", "confidence": 0.8}],
+            foods=[
+                {"label": "chicken", "confidence": 0.8, "possible_preparations": ["grilled"], "count": 2},
+                {"label": "rice", "confidence": 0.8},
+                {"label": "chicken", "confidence": 0.7, "possible_preparations": ["fried"]},
+            ],
         )
         analysis_repo.finish_run(cur, run_id=run_id, status="succeeded")
 
-        assert n == 1
+        assert n == 3
 
         detail = meals_repo.get_detail(cur, user_id=user_id, meal_id=mid)
         assert detail is not None
         assert detail.status == "completed"
         assert detail.nutrition_ready is True
         assert detail.has_original and detail.has_thumbnail
-        assert [f["label"] for f in detail.foods] == ["rice"]
+        assert [(f["label"], f["count"]) for f in detail.foods] == [
+            ("chicken", 2), ("rice", None), ("chicken", None),
+        ]
+        # The list names each food once, in first-seen order.
+        assert detail.food_labels == ["chicken", "rice"]
 
         rows = meals_repo.list_for_user(cur, user_id)
         assert [r.meal_id for r in rows] == [mid]
@@ -134,6 +143,18 @@ class TestUpsertIsIdempotent:
         row = cur.fetchone()
         assert row["object_key"] == "k2"
         assert row["byte_size"] == 200
+
+
+def test_ai_usage_report_sums_calls_and_skips_scans_without_usage(cur, user_id):
+    mid = meals_repo.insert_meal(cur, user_id=user_id, source="web_upload")
+    usage = {"model": "m", "input_tokens": 100, "output_tokens": 10, "cost_usd": 0.5}
+    for payload in ({"usage": usage}, {"analysis_error": "x", "usage": usage}, {}):
+        run_id = analysis_repo.start_run(cur, meal_id=mid, pipeline_version="test")
+        analysis_repo.insert_artifact(cur, run_id=run_id, meal_id=mid, stage="vision_quality", status="ok",
+                                      payload=payload, model_id="m", prompt_version="p")
+    cur.execute(USAGE_SQL)
+    (row,) = cur.fetchall()
+    assert (row["calls"], row["input_tokens"], row["output_tokens"], float(row["cost_usd"])) == (2, 200, 20, 1.0)
 
 
 def test_email_lowercased_on_insert(cur):

@@ -26,6 +26,8 @@ EXPECTED_TABLES = {
     "analysis_artifacts",
     "meal_gate_verdicts",
     "meal_foods",
+    "usda_search_cache",
+    "meal_food_nutrition",
 }
 
 EXPECTED_VIEWS = {

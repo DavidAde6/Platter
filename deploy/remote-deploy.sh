@@ -54,7 +54,7 @@ actual_config=$(docker inspect "$backend_id" --format '{{index .Config.Labels "c
 test "$actual_config" = "$DEPLOY_PATH/deploy/docker-compose.prod.yml"
 
 docker exec "$backend_id" python -c \
-  'from graph.builder import PIPELINE_VERSION; assert PIPELINE_VERSION == "m1-visible-foods", PIPELINE_VERSION'
+  'from graph.builder import PIPELINE_VERSION; assert PIPELINE_VERSION == "m2-nutrition", PIPELINE_VERSION'
 
 echo "Deployment status:"
 "${compose[@]}" ps

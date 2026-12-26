@@ -40,16 +40,20 @@ from typing import Any, Callable
 
 from pydantic import BaseModel
 
+import nutrition
 from graph import run_meal_analysis_graph
 from graph.builder import PIPELINE_VERSION
-from graph.nodes import MODEL, PROMPT_VERSION, VISIBLE_FOODS_PROMPT_VERSION
+from graph.nodes import (PROMPT_VERSION, QUALITY_MODEL, VISIBLE_FOODS_MODEL,
+                         VISIBLE_FOODS_PROMPT_VERSION, VISIBLE_FOODS_RULES_VERSION)
 from image_quality import analyze_image_quality, analyzer_config_hash
+from nutrition import MealNutrition
 from quality_decision import DECISION_RULES_VERSION, QualityDecision, evaluate_quality
 from repositories import analysis as analysis_repo
 from repositories import images as images_repo
 from repositories import meals as meals_repo
 from repositories.base import tx
 from repositories.read_models import MealDetailRow, MealListRow
+from user_messages import food_analysis_message
 from storage import (
     ImageAsset,
     is_r2_configured,
@@ -58,12 +62,23 @@ from storage import (
 )
 
 
+class PhotoNotSavedError(RuntimeError):
+    """The photo never reached storage."""
+
+
+class AnalysisNotFinishedError(RuntimeError):
+    """The photo is stored, but its analysis was not saved."""
+
+
 class MealFood(BaseModel):
     """One identified food. Empty until the M1 visible_foods stage ships."""
 
     label: str
     possible_types: list[str] = []
     possible_preparations: list[str] = []
+    # Separate pieces or servings in view (2 eggs, 2 mounds of rice), not a
+    # portion size. None when it cannot be counted.
+    count: int | None = None
     confidence: float | None = None
 
 
@@ -84,6 +99,8 @@ class MealPublic(BaseModel):
     likely_meal_type: str | None = None
     food_analysis_status: str = "not_applicable"
     food_labels: list[str] = []
+    # None for meals scanned before nutrition existed, or with no foods.
+    nutrition: MealNutrition | None = None
 
 
 class MealDetail(MealPublic):
@@ -107,7 +124,8 @@ class MealUploadResponse(BaseModel):
     image_url: str | None = None
     thumbnail_url: str | None = None
     metadata: dict[str, Any]
-    # User-facing reason when the photo is rejected (status == "rejected").
+    # What went wrong and how to fix it: set when the photo is rejected, or
+    # when it is accepted but no foods could be named.
     message: str | None = None
     nutrition_ready: bool = False
 
@@ -236,8 +254,10 @@ def run_meal_analysis(content: bytes) -> _AnalysisResult:
     failures in the payload and never raise, so a degraded stage cannot take
     the upload down with it.
     """
+    started = time.perf_counter()
     technical, technical_ms = _timed(lambda: analyze_image_quality(content))
-    graph_result, graph_ms = _timed(lambda: run_meal_analysis_graph(content, technical))
+    graph_result = run_meal_analysis_graph(content, technical)
+    latency = graph_result.get("latency_ms", {})
     vision = graph_result["vision_quality"]
 
     stages = [
@@ -250,8 +270,8 @@ def run_meal_analysis(content: bytes) -> _AnalysisResult:
         _StageResult(
             stage="vision_quality",
             payload=vision,
-            latency_ms=graph_ms,
-            model_id=MODEL,
+            latency_ms=latency.get("vision_quality", 0),
+            model_id=QUALITY_MODEL,
             prompt_version=PROMPT_VERSION,
         ),
     ]
@@ -265,11 +285,24 @@ def run_meal_analysis(content: bytes) -> _AnalysisResult:
             stage="quality_context", payload=graph_result["quality_context"], latency_ms=0,
         ))
     stages.append(_StageResult(
-        stage="visible_foods", payload=graph_result["visible_foods"], latency_ms=graph_ms,
-        model_id=MODEL if decision.accepted else None,
+        stage="visible_foods", payload=graph_result["visible_foods"],
+        latency_ms=latency.get("visible_foods", 0),
+        model_id=VISIBLE_FOODS_MODEL if decision.accepted else None,
         prompt_version=VISIBLE_FOODS_PROMPT_VERSION if decision.accepted else None,
-        config_hash="visible-foods-rubric/2026-09-30.1" if decision.accepted else None,
+        config_hash=VISIBLE_FOODS_RULES_VERSION if decision.accepted else None,
     ))
+    foods = graph_result["visible_foods"].get("visible_foods")
+    if decision.nutrition_ready and foods:
+        payload, nutrition_ms = _timed(lambda: nutrition.estimate_nutrition(
+            graph_result["image_b64"], foods, graph_result["quality_context"],
+            elapsed_seconds=time.perf_counter() - started,
+        ))
+        stages.append(_StageResult(
+            stage="nutrition", payload=payload, latency_ms=nutrition_ms,
+            model_id=nutrition.NUTRITION_MODEL,
+            prompt_version=nutrition.NUTRITION_PROMPT_VERSION,
+            config_hash=nutrition.NUTRITION_RULES_VERSION,
+        ))
     return _AnalysisResult(decision=decision, stages=stages)
 
 
@@ -316,6 +349,7 @@ def _to_public(row: MealListRow) -> MealPublic:
         likely_meal_type=row.likely_meal_type,
         food_analysis_status=row.food_analysis_status,
         food_labels=row.food_labels,
+        nutrition=nutrition.summarize(row.nutrition_foods),
     )
 
 
@@ -339,6 +373,49 @@ def _to_detail(row: MealDetailRow) -> MealDetail:
 # ---------------------------------------------------------------------------
 # The upload
 # ---------------------------------------------------------------------------
+
+
+def _analyze_and_save(meal_id: int, content: bytes) -> tuple[_AnalysisResult, dict[str, Any]]:
+    """Run the pipeline and persist it. Returns the result and M1's payload."""
+    # --- OpenCV + Claude. No transaction, no connection held. --------------
+    analysis = run_meal_analysis(content)
+
+    # --- T3: the whole run, atomically. ------------------------------------
+    with tx() as cur:
+        run_id = analysis_repo.start_run(
+            cur, meal_id=meal_id, pipeline_version=PIPELINE_VERSION, trigger="upload"
+        )
+        for stage in analysis.stages:
+            analysis_repo.insert_artifact(
+                cur,
+                run_id=run_id,
+                meal_id=meal_id,
+                stage=stage.stage,
+                status=stage.status,
+                payload=stage.payload,
+                error_code=stage.error[:200] if stage.error else None,
+                model_id=stage.model_id,
+                prompt_version=stage.prompt_version,
+                config_hash=stage.config_hash,
+                latency_ms=stage.latency_ms,
+            )
+        visible = next(stage.payload for stage in analysis.stages if stage.stage == "visible_foods")
+        if visible.get("result") == "identified":
+            analysis_repo.replace_foods(
+                cur, run_id=run_id, meal_id=meal_id, foods=visible["visible_foods"]
+            )
+        estimate = next((s.payload for s in analysis.stages if s.stage == "nutrition"), None)
+        if estimate:
+            analysis_repo.insert_food_nutrition(cur, run_id=run_id, foods=estimate["foods"])
+        analysis_repo.insert_verdict(
+            cur,
+            run_id=run_id,
+            meal_id=meal_id,
+            decision=analysis.decision,
+            rules_version=DECISION_RULES_VERSION,
+        )
+        analysis_repo.finish_run(cur, run_id=run_id, status=analysis.run_status)
+    return analysis, visible
 
 
 def create_meal_with_metadata(
@@ -378,7 +455,7 @@ def create_meal_with_metadata(
         # sit at 'pending' forever, which reads as "still analysing".
         with tx() as cur:
             meals_repo.mark_failed(cur, meal_id, str(exc))
-        raise
+        raise PhotoNotSavedError(str(exc)) from exc
 
     # --- T2: the bytes exist, so the rows that assert they exist can too. --
     with tx() as cur:
@@ -397,41 +474,10 @@ def create_meal_with_metadata(
         )
         meals_repo.mark_stored(cur, meal_id)
 
-    # --- OpenCV + Claude. No transaction, no connection held. --------------
-    analysis = run_meal_analysis(content)
-
-    # --- T3: the whole run, atomically. ------------------------------------
-    with tx() as cur:
-        run_id = analysis_repo.start_run(
-            cur, meal_id=meal_id, pipeline_version=PIPELINE_VERSION, trigger="upload"
-        )
-        for stage in analysis.stages:
-            analysis_repo.insert_artifact(
-                cur,
-                run_id=run_id,
-                meal_id=meal_id,
-                stage=stage.stage,
-                status=stage.status,
-                payload=stage.payload,
-                error_code=stage.error[:200] if stage.error else None,
-                model_id=stage.model_id,
-                prompt_version=stage.prompt_version,
-                config_hash=stage.config_hash,
-                latency_ms=stage.latency_ms,
-            )
-        visible = next(stage.payload for stage in analysis.stages if stage.stage == "visible_foods")
-        if visible.get("result") == "identified":
-            analysis_repo.replace_foods(
-                cur, run_id=run_id, meal_id=meal_id, foods=visible["visible_foods"]
-            )
-        analysis_repo.insert_verdict(
-            cur,
-            run_id=run_id,
-            meal_id=meal_id,
-            decision=analysis.decision,
-            rules_version=DECISION_RULES_VERSION,
-        )
-        analysis_repo.finish_run(cur, run_id=run_id, status=analysis.run_status)
+    try:
+        analysis, visible = _analyze_and_save(meal_id, content)
+    except Exception as exc:
+        raise AnalysisNotFinishedError(f"meal {meal_id}: {exc}") from exc
 
     # Read the response back through the view, so the upload response and the
     # Log list can never disagree about a meal's status.
@@ -447,7 +493,7 @@ def create_meal_with_metadata(
         image_url=public.image_url,
         thumbnail_url=public.thumbnail_url,
         metadata=metadata,
-        message=analysis.decision.message,
+        message=analysis.decision.message or food_analysis_message(visible),
         nutrition_ready=public.nutrition_ready,
     )
 

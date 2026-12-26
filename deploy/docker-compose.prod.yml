@@ -10,6 +10,8 @@ services:
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?Set R2_ACCESS_KEY_ID in the host-only environment file}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?Set R2_SECRET_ACCESS_KEY in the host-only environment file}
       R2_BUCKET_NAME: ${R2_BUCKET_NAME:?Set R2_BUCKET_NAME in the host-only environment file}
+      # Existing accounts can always sign in. Set to true to accept new ones.
+      SIGNUPS_OPEN: ${SIGNUPS_OPEN:-false}
       UVICORN_WORKERS: ${UVICORN_WORKERS:?Set UVICORN_WORKERS from the upload benchmark}
       DB_POOL_MIN_SIZE: ${DB_POOL_MIN_SIZE:-0}
       DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:?Set DB_POOL_MAX_SIZE per Uvicorn worker}

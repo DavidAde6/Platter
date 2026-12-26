@@ -29,16 +29,16 @@ export function EditProfile() {
     }
   }
 
-  return <section className="preview-page preview-edit-profile-page">
-    <Link className="preview-back-link" to="/profile"><ArrowLeft aria-hidden="true" /> Back to profile</Link>
-    <div className="preview-edit-profile-page__heading"><header className="preview-page-intro"><span className="preview-page-intro__eyebrow">Account settings</span><h1>Edit your profile.</h1><p>Update your account details and preferences.</p></header></div>
-    <form className="preview-profile-form" onSubmit={handleSubmit}>
+  return <section className="app-page app-edit-profile-page">
+    <Link className="app-back-link" to="/profile"><ArrowLeft aria-hidden="true" /> Back to profile</Link>
+    <div className="app-edit-profile-page__heading"><header className="app-page-intro"><span className="app-page-intro__eyebrow">Account settings</span><h1>Edit your profile.</h1><p>Update your account details and preferences.</p></header></div>
+    <form className="app-profile-form" onSubmit={handleSubmit}>
       <label>Your name<input type="text" autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label>Email address<input type="email" value={user?.user_email ?? ''} disabled /></label>
-      <label>Daily energy target<span className="preview-input-suffix"><input type="number" min={500} max={10000} placeholder="Optional" value={dailyCaloricTarget} onChange={(event) => setDailyCaloricTarget(event.target.value)} /><em>kcal</em></span><small>Leave this blank if you prefer no target.</small></label>
+      <label>Daily energy target<span className="app-input-suffix"><input type="number" min={500} max={10000} placeholder="Optional" value={dailyCaloricTarget} onChange={(event) => setDailyCaloricTarget(event.target.value)} /><em>kcal</em></span><small>Leave this blank if you prefer no target.</small></label>
       <label>New password<input type="password" autoComplete="new-password" minLength={8} placeholder="Leave blank to keep your current password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
       {error && <p className="auth-error">{error}</p>}
-      <div className="preview-profile-form__actions"><Link className="preview-button preview-button--quiet" to="/profile">Cancel</Link><button type="submit" className="preview-button" disabled={submitting}>{submitting ? 'Saving…' : <>Save changes <Check aria-hidden="true" /></>}</button></div>
+      <div className="app-profile-form__actions"><Link className="app-button app-button--quiet" to="/profile">Cancel</Link><button type="submit" className="app-button" disabled={submitting}>{submitting ? 'Saving…' : <>Save changes <Check aria-hidden="true" /></>}</button></div>
     </form>
   </section>
 }

@@ -59,6 +59,13 @@ async function parseError(res: Response): Promise<string> {
   return `Request failed (${res.status})`;
 }
 
+/** Whether the server accepts new accounts. It refuses them itself either way. */
+export async function fetchSignupsOpen(): Promise<boolean> {
+  const res = await fetch(`${getApiBaseUrl()}/api/auth/signup`);
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()).open;
+}
+
 export async function signup(payload: {
   user_name: string;
   user_email: string;

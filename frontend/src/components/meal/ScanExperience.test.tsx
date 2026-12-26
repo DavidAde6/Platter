@@ -1,57 +1,53 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mealDetail } from '../../test/meals'
 import { ScanExperience } from './ScanExperience'
 
 const selectFile = vi.fn()
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('ScanExperience', () => {
-  it('keeps result content hidden while analysing', () => {
+  it('says what is happening while the scan runs, and when it is slow', () => {
+    vi.useFakeTimers()
     render(<ScanExperience phase="analysing" imageUrl="meal.jpg" onSelectFile={selectFile} />)
+    const status = screen.getByRole('status')
+    const after = (seconds: number) => act(() => vi.advanceTimersByTime(seconds * 1000))
 
-    expect(screen.getByRole('status')).toHaveTextContent(/looking for the foods/i)
-    expect(screen.queryByText('On your plate')).not.toBeInTheDocument()
-    expect(screen.queryByText(/estimated nutrition/i)).not.toBeInTheDocument()
+    expect(status).toHaveTextContent(/sending your photo.*10 to 20 seconds/i)
+    after(2)
+    expect(status).toHaveTextContent(/checking your photo/i)
+    after(6)
+    expect(status).toHaveTextContent(/finding the foods/i)
+    after(4)
+    expect(status).toHaveTextContent(/estimating portions/i)
+    after(13)
+    expect(status).toHaveTextContent(/longer than usual, but it hasn’t failed/i)
+    after(25)
+    expect(status).toHaveTextContent(/unusually slow/i)
   })
 
-  it('renders food and nutrition only for a completed result', () => {
-    render(
-      <ScanExperience
-        phase="complete"
-        imageUrl="meal.jpg"
-        onSelectFile={selectFile}
-        foods={[{ label: 'Roasted squash', detail: 'likely' }]}
-        nutrition={{
-          status: 'available',
-          energyKcal: { min: 520, max: 680 },
-          proteinG: { min: 18, max: 25 },
-          carbohydrateG: { min: 65, max: 82 },
-          fatG: { min: 19, max: 28 },
-        }}
-      />,
-    )
-
-    expect(screen.getByText('On your plate')).toBeInTheDocument()
-    expect(screen.getByText('Roasted squash')).toBeInTheDocument()
-    expect(screen.getByText('520–680 kcal')).toBeInTheDocument()
+  it('says so when the browser cannot show the photo', () => {
+    render(<ScanExperience phase="analysing" imageUrl="meal.heic" onSelectFile={selectFile} />)
+    fireEvent.error(screen.getByAltText('Your meal'))
+    expect(screen.getByText(/can’t preview it, but that doesn’t affect the scan/)).toBeInTheDocument()
   })
 
-  it('shows a recovery action for terminal failures', () => {
+  it('shows the result and its actions when complete', () => {
+    render(<ScanExperience phase="complete" imageUrl="meal.jpg" meal={mealDetail()} onSelectFile={selectFile} actions={<button>Scan another meal</button>} />)
+    expect(screen.getByText('About 600 kcal')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Scan another meal' })).toBeInTheDocument()
+  })
+
+  it.each(['error', 'rejected', 'unavailable'] as const)('explains a scan that ended in "%s" and offers another try', (phase) => {
     const retry = vi.fn()
-    render(<ScanExperience phase="error" imageUrl="meal.jpg" errorMessage="Network request failed" onSelectFile={selectFile} onRetry={retry} />)
+    render(<ScanExperience phase={phase} imageUrl="meal.jpg" errorMessage="Too dark." onSelectFile={selectFile} onRetry={retry} />)
 
-    expect(screen.getByText('Network request failed')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Too dark.')
     fireEvent.click(screen.getByRole('button', { name: /try another photo/i }))
-    expect(retry).toHaveBeenCalledOnce()
-    expect(screen.queryByText('On your plate')).not.toBeInTheDocument()
-  })
-
-  it('lets someone start a new scan after a completed result', () => {
-    const retry = vi.fn()
-    render(<ScanExperience phase="complete" imageUrl="meal.jpg" onSelectFile={selectFile} onRetry={retry} />)
-
-    fireEvent.click(screen.getByRole('button', { name: /rescan/i }))
     expect(retry).toHaveBeenCalledOnce()
   })
 })

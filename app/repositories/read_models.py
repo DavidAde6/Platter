@@ -47,6 +47,8 @@ class MealListRow(BaseModel):
     processed_at: datetime | None = None
     food_analysis_status: str = "not_applicable"
     food_labels: list[str] = []
+    # Inputs for nutrition.summarize(); None for meals scanned before M2.
+    nutrition_foods: list[dict[str, Any]] | None = None
 
 
 class MealDetailRow(MealListRow):

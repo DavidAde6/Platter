@@ -24,12 +24,14 @@ Platter is an AI-powered web app that helps users make smarter food choices. The
 M1 is complete: accepted meal photos now produce visible-food labels with
 per-item confidence and explicit ambiguity. `Scan.tsx` reads the meal-detail
 endpoint after upload and renders those foods. `nutrition_ready` remains an
-eligibility gate only; M2 will add USDA matching, coarse portions, and
-calorie/macro ranges.
+eligibility gate only.
+
+M2's first version is built: each food is matched to USDA and given a portion, and
+Scan and Logs show calories and macros with a range. See `app/nutrition.py` and
+[`M2.md`](M2.md).
 
 Production deployment is the Cloudflare Tunnel + single-VM Docker Compose
-topology in [`Architecture.md`](Architecture.md). Older Kubernetes references
-in this guide are historical and should not be used for deployment work.
+topology in [`Architecture.md`](Architecture.md).
 
 ## What works today
 
@@ -83,7 +85,7 @@ Backend (FastAPI)
   meal_foods
 ```
 
-**Deployment:** Docker Compose runs backend (`:8000`) and frontend (`:8080`). Production also uses Kubernetes manifests under `k8s/`; removing them is tracked in `PLANS.txt` (Phase 4).
+**Deployment:** Docker Compose runs backend (`:8000`) and frontend (`:8080`). Production runs the same two services plus a Cloudflare Tunnel on one VM; see [`deploy/README.md`](../deploy/README.md).
 
 **Design choices:**
 
@@ -125,11 +127,13 @@ create_meal_with_metadata()  (app/meals.py)
         |      UPDATE meals SET lifecycle='stored'   -- commit
         |
         |  run_meal_analysis()                       -- NO transaction held
-        |     (OpenCV technical_quality + Claude vision_quality,
-        |      each timed; evaluate_quality() combines them)
+        |     (OpenCV technical_quality, Claude vision_quality,
+        |      evaluate_quality(), Claude visible_foods, then nutrition:
+        |      USDA search + Claude match and grams. Each is timed.)
         |
         |  T3: INSERT analysis_runs, analysis_artifacts (one per stage),
-        |      meal_gate_verdicts, meal_foods          -- commit
+        |      meal_gate_verdicts, meal_foods,
+        |      meal_food_nutrition                       -- commit
         |
         v
 GET the meal back through v_meal_detail -> MealUploadResponse
@@ -192,7 +196,7 @@ Deterministic checks on a grayscale decode (PIL → numpy → OpenCV). Threshold
 
 | Check | Threshold | Stored signal |
 |-------|-----------|---------------|
-| Blur | Laplacian variance < 60 | `blur.issue` |
+| Blur | Laplacian variance < 60, measured at max 1568 px | `blur.issue` |
 | Brightness | Mean intensity < 35 or > 225 | `brightness.issue` |
 | Overexposure | >50% pixels ≥ 250 | `overexposure.issue` |
 | Underexposure | >50% pixels ≤ 5 | `underexposure.issue` |
@@ -210,7 +214,7 @@ Pipeline:
 
 1. Decode image (incl. HEIC via `pillow_heif`) → RGB → thumbnail to max 1568px edge → JPEG base64
 2. LangGraph `StateGraph` with a **single node** today: `image_quality`
-3. Model: **`claude-opus-4-8`** via `ANTHROPIC_API_KEY`, tagged with `PROMPT_VERSION` (`graph/nodes.py`)
+3. Model: **`claude-haiku-5-5`** (`QUALITY_MODEL`; food identification uses the same model, `VISIBLE_FOODS_MODEL`) via `ANTHROPIC_API_KEY`, tagged with `PROMPT_VERSION` (`graph/nodes.py`)
 4. Structured JSON output constrained by `DETECTED_ISSUES_SCHEMA`
 
 Vision output fields:
@@ -226,7 +230,7 @@ Vision output fields:
 
 `recommended_action` values: `accept` · `continue_with_high_confidence` · `continue_with_medium_confidence` · `request_retake` · `reject`
 
-Vision errors return `{ analysis_error: ... }` — never raises. `MODEL` and `PROMPT_VERSION` are recorded on the artifact regardless of outcome.
+Vision errors return `{ analysis_error: ... }` — never raises. `QUALITY_MODEL` and `PROMPT_VERSION` are recorded on the artifact regardless of outcome.
 
 ### Step 6 — Quality gating
 
@@ -311,7 +315,8 @@ All meal routes require `Authorization: Bearer <token>`.
 | `GET` | `/api/meals` | `get_meals` | List user's meals, newest first (`?limit=`, default 100, max 200) |
 | `GET` | `/api/meals/{meal_id}` | `get_meal` | One meal with its gate verdict and identified foods |
 | `GET` | `/api/meals/{meal_id}/image?variant=original\|thumbnail` | `get_meal_image` | Auth-proxied image bytes from R2 |
-| `POST` | `/api/auth/signup` | `signup` | Create account |
+| `GET` | `/api/auth/signup` | `signup_status` | Whether new accounts are accepted |
+| `POST` | `/api/auth/signup` | `signup` | Create account; 403 unless `SIGNUPS_OPEN=true` |
 | `POST` | `/api/auth/login` | `login` | Get JWT |
 | `GET` | `/api/users/me` | `get_me` | Current user profile |
 | `PATCH` | `/api/users/me` | `patch_me` | Update profile |
@@ -349,8 +354,8 @@ Everything in `MealPublic` (the list-row shape), plus:
   "analysis_complete": true,
   "meal_time_source": "exif_local",
   "foods": [
-    { "label": "jollof rice", "possible_types": ["jollof rice", "fried rice"],
-      "possible_preparations": [], "confidence": 0.78 }
+    { "label": "jollof rice", "possible_types": ["fried rice"],
+      "possible_preparations": [], "count": null, "confidence": 0.78 }
   ]
 }
 ```
@@ -439,7 +444,7 @@ Replaces **both** `image_qualities` and `meal_food_analysis`. The quality gate i
 - `analysis_runs` is one row per pipeline invocation (`trigger IN ('upload', 'reanalysis')`, `status IN ('running', 'succeeded', 'degraded', 'failed')`). Re-analysis is a new run, never an overwrite.
 - `analysis_artifacts` is one row per `(run, stage)`: `payload` JSONB, `status IN ('ok', 'error', 'skipped')`, plus provenance columns nothing recorded before — `model_id`, `prompt_version`, `config_hash`, `latency_ms`.
 
-`latency_ms` is the number that decides the sync-to-async switch documented in `PLANS.txt`; it's now measured from the first upload rather than something to reconstruct after the fact.
+`latency_ms` is the number that decides the sync-to-async switch documented in [`PLANS.txt`](archive/PLANS.txt); it's now measured from the first upload rather than something to reconstruct after the fact.
 
 ### `meal_gate_verdicts`
 
@@ -448,6 +453,14 @@ A full column-per-field projection of `quality_decision.QualityDecision` — all
 ### `meal_foods`
 
 One row per identified food for a run — a **derived projection** of the `visible_foods` artifact, not a second source of truth. `label_norm` is a generated column (`lower(btrim(label))`), indexed, and is the join key Phase 2's USDA lookup and any later avoid-list check will use.
+
+### `meal_food_nutrition`
+
+One row per food in a run: the match result (`matched`, `substitute`, `no_match` or `unavailable`), the USDA entry and its nutrients per 100 g, and the model's raw gram estimate. Calories and totals are calculated on read by `nutrition.summarize()` and returned as `nutrition` by both meal endpoints; it is `null` for meals scanned before M2.
+
+### `usda_search_cache`
+
+USDA search results per food name, reused for 30 days. Failed searches are not stored.
 
 ### Views — the read contract
 
@@ -478,7 +491,7 @@ No API handler reads a table directly for a meal list or detail — only these v
 | `app/image_quality.py` | OpenCV technical checks, plus `analyzer_config_hash()` for provenance |
 | `app/quality_decision.py` | Accept/reject gating (`DECISION_RULES_VERSION`) |
 | `app/graph/builder.py` | LangGraph compile + `run_image_quality_graph()` (`PIPELINE_VERSION`) |
-| `app/graph/nodes.py` | `image_quality_node` — Claude API call (`MODEL`, `PROMPT_VERSION`) |
+| `app/graph/nodes.py` | `image_quality_node` — Claude API call (`QUALITY_MODEL`, `PROMPT_VERSION`) |
 | `app/graph/schema.py` | Structured output schema + system prompt |
 | `app/graph/state.py` | `ImageQualityState` TypedDict |
 | `app/auth.py` | JWT issue/verify |
@@ -599,13 +612,13 @@ CORS allows `localhost:5173`, `localhost:8080`, and `useplatter.ca`.
 
 These are design notes from earlier docs and code comments — **not implemented**.
 
-**`PLANS.txt` at the repo root is the phased build plan** and supersedes this section where they disagree. `docs/AnalysisPipeline.md` holds the detailed design for the analysis stages. `docs/Vision.md` is the product north star and does not change what is implemented here.
+[`M2.md`](M2.md) is the active plan. The original phased build plan is archived in [`PLANS.txt`](archive/PLANS.txt). `docs/AnalysisPipeline.md` holds the detailed design for the analysis stages. `docs/Vision.md` is the product north star and does not change what is implemented here.
 
 ### Near term
 
 - User login, UI, and persistent Postgres — **done**
 - Migrations, baseline DDL, analysis run/artifact model, repositories, DB test scaffolding — **done**
-- Visual understanding → nutrition (Phases 1–2) — **next**
+- Visual understanding → nutrition (Phases 1–2) — **first version done**; portion accuracy is not yet measured
 
 ### Nutrition analysis pipeline (future LangGraph nodes)
 
@@ -636,9 +649,8 @@ Structured regional output per food item:
 
 | Item | Notes |
 |------|-------|
-| Async analysis | Today the client waits for Claude. Deliberately deferred — see the sync/async decision and its switch triggers in `PLANS.txt`. `analysis_artifacts.latency_ms` now measures the number that would trigger the switch. |
+| Async analysis | Today the client waits for Claude. Deliberately deferred — see the sync/async decision and its switch triggers in [`PLANS.txt`](archive/PLANS.txt). `analysis_artifacts.latency_ms` now measures the number that would trigger the switch. |
 | Geocoding | GPS coordinates are persisted inside `meal_image_exif.exif`; reverse geocoding into a city/country is not wired |
-| K8S removal | `k8s/` and `cluster.yml` still present; migration to a simpler deploy is Phase 4 |
 | Multiple upload sources | Only `"web_upload"` exists in `meal_sources`; mobile/camera API sources not built |
 
 ### Extending the graph and the analysis model

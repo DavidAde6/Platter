@@ -239,26 +239,27 @@ These are gates, not a backlog. Resolve the M1 gates before adding the second
 vision call; resolve the M2 gates before emitting a nutrient number; resolve
 the M4 gates before accepting real vibe traffic.
 
-**1. Production path and timeout — M1 gate.** The deployment manifests use an
-AWS Application Load Balancer (`k8s/ingress.yml`), not a Cloudflare proxy;
-Cloudflare R2 is object storage only. The manifest does not set an ALB idle
-timeout, whose AWS default is 60 seconds. Verify that the DNS records,
-certificate, ALB listener, and `api.useplatter.ca` health endpoint are live,
+**1. Production path and timeout — M1 gate.** Requests reach the
+app through Cloudflare and a Cloudflare Tunnel, then nginx
+(`deploy/docker-compose.prod.yml`, `deploy/nginx.conf`); Cloudflare R2 is
+object storage. nginx gives an API request 90 seconds; Cloudflare's own limit
+still needs checking. Verify that the DNS records, certificate, tunnel, and
+`https://useplatter.ca/health` are live,
 then measure p50/p95 and timeout/error rate for authenticated uploads through
 that real path. Test one, two, and five concurrent uploads, not only one
 happy-path photo. M1 adds another model call to a request that already does
 R2 writes and one vision call. A p95 near the configured deadline, a timeout,
 or unacceptable concurrent-request behaviour overrides the sync decision.
 
-**2. One-pod synchronous capacity — M1 gate.** The production backend has one
-replica, the default single Uvicorn worker, and a 400m CPU limit
-(`k8s/backend-deployment.yml`; `app/Dockerfile`). The async FastAPI upload
+**2. Single-host synchronous capacity — M1 gate.** The production backend is one
+container with `UVICORN_WORKERS` workers and a default limit of 2 CPUs
+(`deploy/docker-compose.prod.yml`). The async FastAPI upload
 handler currently calls synchronous OpenCV, R2, and Anthropic code directly.
 Consequently a slow upload can delay unrelated requests. Benchmark the real
-pod under the concurrency test above and decide explicitly whether to add
-workers/replicas, move blocking work off the event loop, or make analysis
+container under the concurrency test above and decide explicitly whether to add
+workers, move blocking work off the event loop, or make analysis
 durable and async. `BackgroundTasks` can shorten the client wait, but is not
-a durable queue and does not add capacity or survive a pod restart.
+a durable queue and does not add capacity or survive a container restart.
 
 **3. USDA coverage, limits, and failure mode — M2 gate.** FoodData Central is
 thin on jollof rice, egusi, and plantain preparations — the dishes in our own
@@ -271,7 +272,7 @@ per IP, so per-food live lookups are not a viable steady state. A VLM fallback
 must be deliberately wider and visibly marked as an estimate, never presented
 as an equivalent USDA result.
 
-**4. Model cost and abuse controls — M1/M4 gate.** Two Opus calls per accepted
+**4. Model cost and abuse controls — M1/M4 gate.** Two Haiku calls per accepted
 meal, plus generated recipes, create a paid endpoint that a newly created
 account can repeatedly exercise. Before exposing M1, measure input and output
 tokens, latency, and cost for representative photos; set a per-user/IP upload

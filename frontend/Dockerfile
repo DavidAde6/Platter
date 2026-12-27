@@ -23,7 +23,7 @@ ENV VITE_PUBLIC_ACCESS_GATE=$VITE_PUBLIC_ACCESS_GATE
 # domain after each release, so a successful deploy cannot silently target a
 # different VPS than the one serving useplatter.ca.
 ARG BUILD_SHA
-RUN test -n "$BUILD_SHA" && printf '{"git_sha":"%s"}\n' "$BUILD_SHA" > public/build.json
+RUN test -n "$BUILD_SHA" && mkdir -p public && printf '{"git_sha":"%s"}\n' "$BUILD_SHA" > public/build.json
 
 
 # Build React for production
